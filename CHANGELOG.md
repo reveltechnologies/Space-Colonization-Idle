@@ -5,6 +5,18 @@ All notable changes to **Space Colonization: Idle** will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2-beta.1] - 2026-12-06
+
+### Fixed
+- **Phone Building Catalog Scaling (`src/css/style.css`, `src/js/buildings.js`)**:
+  - Scaled the bottom-docked building catalog (`.build-drawer`) uniformly as a whole on phone viewports using `--drawer-scale` (`transform-origin: bottom center` with inverse width/max-height compensation) so its proportions remain intact without becoming narrower or wider.
+  - Capped the scaled drawer height to at most 44% of the viewport height across catalog and confirm views, and updated `GameBuildings.getLayoutBounds()` to report `getBoundingClientRect()` dimensions so the planet frames cleanly in the upper screen area.
+  - Adjusted `createDragScroller()` pointer deltas by the active drawer scale for accurate 1:1 drag scrolling.
+
+### Changed
+- **Release Version Bump (`src/manifest.json`, `src/android/app/build.gradle`)**:
+  - Bumped `"version"` to `"0.3.2-beta.1"` and `"version_code"` to `3` for the signed release Android App Bundle (`build/release/app-release.aab`).
+
 ## [0.3.1-beta.1] - 2026-11-27
 
 ### Added

@@ -1,8 +1,8 @@
 {
   "name": "Space Colonization: Idle",
   "short_name": "Space Colony",
-  "version": "0.3.1-beta.1",
-  "version_code": 2,
+  "version": "0.3.2-beta.1",
+  "version_code": 3,
   "description": "Mobile sci-fi incremental and idle colony building game.",
   "start_url": "./index.html",
   "display": "standalone",

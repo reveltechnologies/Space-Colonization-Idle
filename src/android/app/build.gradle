@@ -35,10 +35,10 @@ if (!releaseStorePath.isEmpty()) {
 
 def resolvedVersionCode = project.hasProperty('appVersionCode')
     ? Integer.parseInt(project.property('appVersionCode').toString().trim())
-    : 2
+    : 3
 def resolvedVersionName = project.hasProperty('appVersionName')
     ? project.property('appVersionName').toString().trim()
-    : '0.3.1-beta.1'
+    : '0.3.2-beta.1'
 
 android {
     namespace 'net.reveltechnologies.spacecolonizationidle'

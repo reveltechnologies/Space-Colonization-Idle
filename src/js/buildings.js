@@ -1154,6 +1154,30 @@
     return window.innerWidth > window.innerHeight && window.innerHeight <= 520;
   }
 
+  function isPhoneBottomMode() {
+    if (isCompactRightMode()) return false;
+    return window.innerWidth <= 519 || (window.innerWidth <= 599 && window.innerHeight >= window.innerWidth);
+  }
+
+  function getDrawerScale() {
+    if (!drawerEl || !isPhoneBottomMode()) return 1;
+    const raw = parseFloat(window.getComputedStyle(drawerEl).getPropertyValue("--drawer-scale"));
+    return Number.isFinite(raw) && raw > 0 ? raw : 0.72;
+  }
+
+  function syncDrawerScale() {
+    if (!drawerEl) return;
+    if (!isPhoneBottomMode()) {
+      drawerEl.style.removeProperty("--drawer-scale");
+      return;
+    }
+    const naturalH = drawerEl.offsetHeight || 0;
+    const maxVisualH = Math.max(200, Math.round(window.innerHeight * 0.44));
+    const fitScale = naturalH > 0 ? maxVisualH / naturalH : 0.72;
+    const scale = Math.max(0.56, Math.min(0.72, fitScale));
+    drawerEl.style.setProperty("--drawer-scale", scale.toFixed(3));
+  }
+
   function syncUnbuildableBanner(biome) {
     if (!unbuildableBannerEl) return;
     unbuildableBannerEl.classList.remove("is-protected");
@@ -2362,6 +2386,7 @@
       confirmSceneEl.classList.remove("is-hidden");
       confirmSceneEl.setAttribute("aria-hidden", "false");
     }
+    syncDrawerScale();
   }
 
   function openDemolishConfirmScene() {
@@ -2416,6 +2441,7 @@
       confirmSceneEl.classList.remove("is-hidden");
       confirmSceneEl.setAttribute("aria-hidden", "false");
     }
+    syncDrawerScale();
   }
 
   function closeConfirmScene() {
@@ -2442,6 +2468,7 @@
       confirmSceneEl.setAttribute("aria-hidden", "true");
     }
     syncRemoveButton();
+    syncDrawerScale();
     syncShelfScroll();
     window.requestAnimationFrame(syncShelfScroll);
   }
@@ -2489,6 +2516,7 @@
     }
     document.body.classList.add("build-menu-open");
 
+    syncDrawerScale();
     syncShelfScroll();
     window.requestAnimationFrame(syncShelfScroll);
   }
@@ -2554,6 +2582,7 @@
     }
     syncRemoveButton();
     renderBuildingCards();
+    syncDrawerScale();
   }
 
   function close(notifyHandler) {
@@ -2592,11 +2621,12 @@
     if (!menuOpen || !drawerEl) {
       return { open: false, mode: "none", width: 0, height: 0 };
     }
+    const rect = drawerEl.getBoundingClientRect();
     return {
       open: true,
       mode: isCompactRightMode() ? "right" : "bottom",
-      width: drawerEl.offsetWidth || 0,
-      height: drawerEl.offsetHeight || 0
+      width: rect.width || drawerEl.offsetWidth || 0,
+      height: rect.height || drawerEl.offsetHeight || 0
     };
   }
 
@@ -2842,7 +2872,8 @@
           }
         }
 
-        const raw = anchorScroll - (curPos - anchorPos);
+        const scale = getDrawerScale();
+        const raw = anchorScroll - (curPos - anchorPos) / scale;
         targetScroll = raw < 0 ? 0 : raw > maxScroll ? maxScroll : raw;
         lastMoveTime = performance.now();
 
@@ -3015,6 +3046,7 @@
   }
 
   window.addEventListener("resize", function () {
+    syncDrawerScale();
     if (menuOpen) {
       syncShelfScroll();
     }

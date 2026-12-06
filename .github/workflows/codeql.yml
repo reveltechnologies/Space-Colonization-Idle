@@ -44,6 +44,10 @@ permissions:
 env:
   ACTIONS_FLAGS_RECORD_NODE_DEPRECATION: 'false'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   detect-languages:
     name: Detect Languages
@@ -82,7 +86,7 @@ jobs:
           fi
 
           if git ls-files | grep -Eq '\.(java|kt|kts)$'; then
-            langs+=('{"language": "java-kotlin", "build-mode": "autobuild"}')
+            langs+=('{"language": "java-kotlin", "build-mode": "none"}')
           fi
 
           if git ls-files | grep -Eq '\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|html|htm|vue|svelte)$' || [ -f "package.json" ]; then

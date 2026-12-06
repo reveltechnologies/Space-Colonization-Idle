@@ -923,7 +923,9 @@ img {
     inset 0 -6px 0 rgba(18, 8, 55, 0.34),
     0 7px 0 var(--ink),
     0 14px 32px rgba(0, 0, 0, 0.58);
-  transform: translate(-50%, calc(100% + 36px));
+  --drawer-scale: 1;
+  transform-origin: bottom center;
+  transform: translate(-50%, calc(100% + 36px)) scale(var(--drawer-scale));
   opacity: 0;
   pointer-events: none;
   will-change: transform;
@@ -931,7 +933,7 @@ img {
 }
 
 .build-drawer.is-open {
-  transform: translate(-50%, 0);
+  transform: translate(-50%, 0) scale(var(--drawer-scale));
   opacity: 1;
   pointer-events: auto;
 }
@@ -2416,9 +2418,19 @@ body.build-menu-open .planet-dots {
   }
 }
 
+@media (max-width: 599px) and (max-aspect-ratio: 1/1), (max-width: 519px) {
+  .build-drawer {
+    --drawer-scale: 0.72;
+    width: calc((100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 12px) / var(--drawer-scale));
+    max-height: calc((100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 70px) / var(--drawer-scale));
+    max-height: calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 70px) / var(--drawer-scale));
+  }
+}
+
 /* ---------- Short landscape side-studio 2-column grid ---------- */
 @media (orientation: landscape) and (max-height: 520px) {
   .build-drawer {
+    --drawer-scale: 1;
     top: calc(env(safe-area-inset-top, 0px) + 8px);
     bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
     right: calc(env(safe-area-inset-right, 0px) + 8px);
@@ -2428,6 +2440,7 @@ body.build-menu-open .planet-dots {
     padding: 8px 9px;
     gap: 7px;
     border-radius: 18px;
+    transform-origin: center center;
     transform: translateX(calc(100% + 30px));
   }
 
