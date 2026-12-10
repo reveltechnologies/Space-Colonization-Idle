@@ -68,6 +68,7 @@
   const tileTradeUpgradeBtn = document.getElementById("btn-tile-trade-upgrade");
   const tileTradeUpgradeIconEl = document.getElementById("tile-trade-upgrade-icon");
   const tileTradeUpgradeLabelEl = document.getElementById("tile-trade-upgrade-label");
+  const tileDemolishBtn = document.getElementById("btn-tile-demolish");
   const followRocketBtn = document.getElementById("btn-follow-rocket");
   const followRocketIconEl = document.getElementById("follow-rocket-icon");
   const followRocketLabelEl = document.getElementById("follow-rocket-label");
@@ -773,6 +774,18 @@
     visible: false,
     x: 0,
     y: 0,
+    cx: 0,
+    cy: 0,
+    minY: 0,
+    maxY: 0,
+    halfClearX: 48,
+    halfClearY: 48,
+    planetId: -1,
+    tileId: null,
+    buildingId: null
+  };
+  const demolishActionAnchor = {
+    visible: false,
     cx: 0,
     cy: 0,
     minY: 0,
@@ -1580,9 +1593,15 @@
       } else if (key === "citizens") {
         const cit = getPlanetCitizenStatus(activeDotIndex);
         const growthRatePerSec = getPlanetCitizenGrowthRate(activeDotIndex);
-        if (cit.totalCitizens < cit.maxCitizens && growthRatePerSec > 0) {
+        const maxCap = Math.max(1, cit.maxCitizens);
+        const usedPct = clamp((cit.usedCitizens / maxCap) * 100, 0, 100);
+        const freePct = clamp((cit.availableCitizens / maxCap) * 100, 0, Math.max(0, 100 - usedPct));
+        const isGrowing = cit.totalCitizens < cit.maxCitizens && growthRatePerSec > 0;
+        let growthHtml = "";
+
+        if (isGrowing) {
           const rawPop = Math.max(getPlanetBaseCitizenCount(activeDotIndex), Number(citizensByPlanet[activeDotIndex]) || 0);
-          const frac = rawPop - Math.floor(rawPop);
+          const frac = clamp(rawPop - Math.floor(rawPop), 0, 1);
           const remCit = Math.max(0.001, 1 - frac);
           const secToNext = Math.max(1, Math.ceil(remCit / growthRatePerSec));
           const nextTimeStr =
@@ -1590,25 +1609,49 @@
               ? Math.floor(secToNext / 60) + "m " + (secToNext % 60) + "s"
               : secToNext + "s";
           const ratePerMin = Math.round(growthRatePerSec * 60 * 10) / 10;
-          statText = t("resource_tooltips.citizens_regen_label", {
-            avail: formatPlanetStat(cit.availableCitizens),
-            pop: formatPlanetStat(cit.totalCitizens),
-            max: formatPlanetStat(cit.maxCitizens),
-            used: formatPlanetStat(cit.usedCitizens),
-            rate: ratePerMin,
-            next: nextTimeStr
-          });
+          const growthMult = growthRatePerSec / Math.max(0.0001, CITIZEN_REGEN_PER_SEC);
+          const bonusTag =
+            growthMult > 1.001
+              ? ' <span class="cit-viz-bonus">+' + Math.round((growthMult - 1) * 100) + "%</span>"
+              : "";
+          growthHtml =
+            '<div class="cit-viz-growth">' +
+              '<div class="cit-viz-growth-head">' +
+                '<span class="cit-viz-growth-rate">+' + ratePerMin + "/min" + bonusTag + "</span>" +
+                '<span class="cit-viz-growth-next">Next: ' + nextTimeStr + "</span>" +
+              "</div>" +
+              '<div class="cit-viz-bar cit-viz-bar--growth">' +
+                '<span class="cit-viz-seg cit-viz-seg--growth" style="width:' + Math.round(frac * 100) + '%"></span>' +
+              "</div>" +
+            "</div>";
         } else {
-          statText = t("resource_tooltips.citizens_avail_label", {
-            avail: formatPlanetStat(cit.availableCitizens),
-            max: formatPlanetStat(cit.maxCitizens),
-            used: formatPlanetStat(cit.usedCitizens)
-          });
+          growthHtml = '<div class="cit-viz-full">Housing Full</div>';
         }
-        const growthMult = growthRatePerSec / Math.max(0.0001, CITIZEN_REGEN_PER_SEC);
-        if (growthMult > 1.001) {
-          statText += t("resource_tooltips.growth_bonus_suffix", { pct: Math.round((growthMult - 1) * 100) });
-        }
+
+        hudTooltipStatEl.classList.add("is-visual");
+        hudTooltipStatEl.innerHTML =
+          '<div class="cit-viz">' +
+            '<div class="cit-viz-metrics">' +
+              '<div class="cit-viz-metric is-free">' +
+                '<span class="cit-viz-val">' + formatPlanetStat(cit.availableCitizens) + "</span>" +
+                '<span class="cit-viz-lbl">Free</span>' +
+              "</div>" +
+              '<div class="cit-viz-metric is-used">' +
+                '<span class="cit-viz-val">' + formatPlanetStat(cit.usedCitizens) + "</span>" +
+                '<span class="cit-viz-lbl">Working</span>' +
+              "</div>" +
+              '<div class="cit-viz-metric is-cap">' +
+                '<span class="cit-viz-val">' + formatPlanetStat(cit.totalCitizens) + "/" + formatPlanetStat(cit.maxCitizens) + "</span>" +
+                '<span class="cit-viz-lbl">Housing</span>' +
+              "</div>" +
+            "</div>" +
+            '<div class="cit-viz-bar" aria-hidden="true">' +
+              '<span class="cit-viz-seg cit-viz-seg--used" style="width:' + usedPct.toFixed(1) + '%"></span>' +
+              '<span class="cit-viz-seg cit-viz-seg--free" style="width:' + freePct.toFixed(1) + '%"></span>' +
+            "</div>" +
+            growthHtml +
+          "</div>";
+        return;
       } else if (key === "energy") {
         const power = getPlanetPowerStatus(activeDotIndex);
         statText = t("resource_tooltips.energy_avail_label", {
@@ -1628,6 +1671,7 @@
           statText += t("resource_tooltips.rate_suffix", { rate: rateText });
         }
       }
+      hudTooltipStatEl.classList.remove("is-visual");
       hudTooltipStatEl.textContent = statText;
     }
   }
@@ -1741,6 +1785,7 @@
     terraformButtonAnchor.visible = false;
     rocketActionAnchor.visible = false;
     tradeActionAnchor.visible = false;
+    demolishActionAnchor.visible = false;
     if (tileResearchBtn) {
       tileResearchBtn.classList.add("is-hidden");
     }
@@ -1752,6 +1797,9 @@
     }
     if (tileTradeActionsEl) {
       tileTradeActionsEl.classList.add("is-hidden");
+    }
+    if (tileDemolishBtn) {
+      tileDemolishBtn.classList.add("is-hidden");
     }
     if (cargoModalState.open) {
       closeRocketCargoModal();
@@ -2627,9 +2675,17 @@
           }
         }
 
+        const activePlanetLocked = planets[targetIndex];
+        const focusSettled =
+          !activePlanetLocked ||
+          !activePlanetLocked.lookTarget ||
+          (Math.abs(activePlanetLocked.lookTarget.spinY - activePlanetLocked.spinY) <= 0.38 &&
+            Math.abs(activePlanetLocked.lookTarget.pitchOffset - activePlanetLocked.pitchOffset) <= 0.38);
+
         const needsTileActionBounds =
           isFocused &&
           isSelected &&
+          focusSettled &&
           entry.placed &&
           entry.topVisible &&
           Array.isArray(entry.topPts) &&
@@ -2644,19 +2700,19 @@
             (entry.placed.id === "space_rocket_1" || entry.placed.id === "space_rocket_2") &&
             planet.id + 1 < PLANET_COUNT;
           const isTradeBuilding = Boolean(placedBDef && placedBDef.tradeVariant);
-          const isManualBuilding = Boolean(
-            placedBDef && (placedBDef.manualBrickPerClick > 0 || placedBDef.manualEnergySlots > 0 || placedBDef.manualTradeBricks > 0)
-          );
           const isCrashBase = entry.placed.id === "crash_base";
+          const canDemolish = Boolean(
+            placedBDef && (!window.GameBuildings || !window.GameBuildings.isProtectedBuilding(entry.placed.id))
+          );
           const nextUpgradeDef =
             !entry.placed.isLanded &&
             window.GameBuildings &&
             typeof window.GameBuildings.getNextUpgradeBuilding === "function"
               ? window.GameBuildings.getNextUpgradeBuilding(entry.placed.id, tile.biome)
               : null;
-          const hasTradeOrUpgrade = isTradeBuilding || isManualBuilding || isCrashBase || Boolean(nextUpgradeDef);
+          const hasTradeOrUpgrade = isTradeBuilding || isCrashBase || Boolean(nextUpgradeDef);
 
-          if (isResearchCenter || isTerraformer || isLaunchRocket || hasTradeOrUpgrade) {
+          if (isResearchCenter || isTerraformer || isLaunchRocket || hasTradeOrUpgrade || canDemolish) {
             const bBounds = computeSelectedBuildingScreenBounds(entry, buildingFrame, cx, cy, focalLength);
             if (isResearchCenter) {
               const topY = bBounds.minY - 14;
@@ -2709,6 +2765,18 @@
               tradeActionAnchor.halfClearY = bBounds.halfClearY;
               tradeActionAnchor.x = bBounds.cx;
               tradeActionAnchor.y = bBounds.minY - 14;
+            }
+            if (canDemolish) {
+              demolishActionAnchor.visible = true;
+              demolishActionAnchor.planetId = planet.id;
+              demolishActionAnchor.tileId = tile.id;
+              demolishActionAnchor.buildingId = entry.placed.id;
+              demolishActionAnchor.cx = bBounds.cx;
+              demolishActionAnchor.cy = bBounds.cy;
+              demolishActionAnchor.minY = bBounds.minY;
+              demolishActionAnchor.maxY = bBounds.maxY;
+              demolishActionAnchor.halfClearX = bBounds.halfClearX;
+              demolishActionAnchor.halfClearY = bBounds.halfClearY;
             }
           }
         }
@@ -4345,7 +4413,6 @@
     }
 
     tileRocketActionsEl.classList.remove("is-hidden");
-    positionActionGroupAroundBuilding(tileRocketActionsEl, rocketActionAnchor, false, 14);
   }
 
   function showTradeNoticeToast(bDef, planetIdx, templateKey, variant) {
@@ -4781,19 +4848,10 @@
     }
 
     tileTerraformBtn.classList.remove("is-hidden");
-    tileTerraformBtn.classList.toggle("is-below", Boolean(terraformButtonAnchor.isBelow));
     tileTerraformBtn.classList.toggle("is-spent", Boolean(terraformButtonAnchor.used));
     if (tileTerraformLabelEl) {
       tileTerraformLabelEl.textContent = t(terraformButtonAnchor.used ? "terraform.spent_btn" : "terraform.action_btn");
     }
-    tileTerraformBtn.style.transform =
-      "translate3d(" +
-      terraformButtonAnchor.x.toFixed(1) +
-      "px, " +
-      terraformButtonAnchor.y.toFixed(1) +
-      "px, 0) translate(-50%, " +
-      (terraformButtonAnchor.isBelow ? "0" : "-100%") +
-      ")";
   }
 
   function updateTradeActionOverlay() {
@@ -4816,11 +4874,8 @@
     const tile = planet && planet.tileById ? planet.tileById[tradeActionAnchor.tileId] : null;
     const biomeId = tile ? tile.biome : null;
     const isTrade = Boolean(bDef && bDef.tradeVariant);
-    const isManualBrick = Boolean(bDef && bDef.manualBrickPerClick > 0);
-    const isManualEnergy = Boolean(bDef && bDef.manualEnergySlots > 0);
-    const isManualTrade = Boolean(bDef && bDef.manualTradeBricks > 0);
     const isCrashBase = Boolean(placed && placed.id === "crash_base");
-    const hasPrimary = isTrade || isManualBrick || isManualEnergy || isManualTrade || isCrashBase;
+    const hasPrimary = isTrade || isCrashBase;
     const nextDef =
       placed && !placed.isLanded && bDef && window.GameBuildings && typeof window.GameBuildings.getNextUpgradeBuilding === "function"
         ? window.GameBuildings.getNextUpgradeBuilding(bDef.id, biomeId)
@@ -4833,11 +4888,8 @@
 
     if (tileTradeToggleBtn) {
       if (hasPrimary) {
-        const now = performance.now();
         tileTradeToggleBtn.classList.remove("is-hidden");
-        tileTradeToggleBtn.classList.toggle("tile-action-btn--manual-brick", isManualBrick);
-        tileTradeToggleBtn.classList.toggle("tile-action-btn--manual-energy", isManualEnergy);
-        tileTradeToggleBtn.classList.toggle("tile-action-btn--manual-trade", isManualTrade);
+        tileTradeToggleBtn.classList.remove("tile-action-btn--manual-brick", "tile-action-btn--manual-energy", "tile-action-btn--manual-trade");
         tileTradeToggleBtn.classList.toggle("tile-action-btn--rename-character", isCrashBase);
 
         let nextLabel = "";
@@ -4856,56 +4908,6 @@
           tileTradeToggleBtn.classList.toggle("is-stopped", !enabled);
           tileTradeToggleBtn.classList.remove("is-cooldown", "is-capped", "is-empty-bricks");
           nextLabel = t(enabled ? "trade.btn_stop" : "trade.btn_enable");
-        } else if (isManualBrick) {
-          const cdTotal = bDef.manualBrickCooldownMs || 1500;
-          const remMs = Math.max(0, (placed.manualCooldownUntil || 0) - now);
-          const onCd = remMs > 0;
-          tileTradeToggleBtn.classList.remove("is-active", "is-stopped", "is-capped", "is-empty-bricks");
-          tileTradeToggleBtn.classList.toggle("is-cooldown", onCd);
-          nextIcon = "./assets/ui/icon-bricks.svg";
-          if (onCd) {
-            cdPct = Math.round(((cdTotal - remMs) / cdTotal) * 100) + "%";
-            nextLabel = t("manual.btn_cooldown", { sec: (remMs / 1000).toFixed(1) });
-          } else {
-            nextLabel = t("manual.btn_press", { amount: formatPlanetStat(getManualBrickYield(bDef)) });
-          }
-        } else if (isManualEnergy) {
-          const timer = placed.manualEnergyTimer || 0;
-          const maxSec = bDef.manualEnergyMaxSec || 3600;
-          const isActive = timer > 0;
-          const isCapped = timer >= maxSec - 0.5;
-          tileTradeToggleBtn.classList.remove("is-stopped", "is-cooldown", "is-empty-bricks");
-          tileTradeToggleBtn.classList.toggle("is-active", isActive && !isCapped);
-          tileTradeToggleBtn.classList.toggle("is-capped", isCapped);
-          nextIcon = "./assets/ui/icon-energy.svg";
-          if (isCapped) {
-            nextLabel = t("manual.btn_charge_max", { energy: formatPlanetStat(bDef.manualEnergySlots) });
-          } else if (isActive) {
-            nextLabel = t("manual.btn_charge_active", {
-              energy: formatPlanetStat(bDef.manualEnergySlots),
-              time: formatManualDuration(timer)
-            });
-          } else {
-            nextLabel = t("manual.btn_charge", { energy: formatPlanetStat(bDef.manualEnergySlots) });
-          }
-        } else if (isManualTrade) {
-          const cdTotal = bDef.manualTradeCooldownMs || 1600;
-          const remMs = Math.max(0, (placed.manualCooldownUntil || 0) - now);
-          const onCd = remMs > 0;
-          const availBricks = Math.floor(bricksByPlanet[planet.id] || 0);
-          tileTradeToggleBtn.classList.remove("is-active", "is-stopped", "is-capped");
-          tileTradeToggleBtn.classList.toggle("is-cooldown", onCd);
-          tileTradeToggleBtn.classList.toggle("is-empty-bricks", !onCd && availBricks <= 0);
-          if (onCd) {
-            cdPct = Math.round(((cdTotal - remMs) / cdTotal) * 100) + "%";
-            nextLabel = t("manual.btn_cooldown", { sec: (remMs / 1000).toFixed(1) });
-          } else if (availBricks <= 0) {
-            nextLabel = t("manual.btn_no_bricks");
-          } else {
-            const previewBricks = Math.min(availBricks, bDef.manualTradeBricks);
-            const previewCredits = previewBricks * (bDef.manualTradeCreditsPerBrick || 4);
-            nextLabel = t("manual.btn_launch_crate", { credits: formatPlanetStat(previewCredits) });
-          }
         }
 
         if (cdPct !== lastPrimaryActionCdPct) {
@@ -4949,7 +4951,357 @@
     }
 
     tileTradeActionsEl.classList.remove("is-hidden");
-    positionActionGroupAroundBuilding(tileTradeActionsEl, tradeActionAnchor, !(hasPrimary && nextDef), 14);
+  }
+
+  function updateDemolishActionOverlay() {
+    if (!tileDemolishBtn) return;
+    const modalBlocking =
+      (window.GameResearch && typeof window.GameResearch.isOpen === "function" && window.GameResearch.isOpen()) ||
+      cargoModalState.open ||
+      terraformModalState.open ||
+      characterRenameModalOpen ||
+      (window.GameBuildings && typeof window.GameBuildings.isConfirming === "function" && window.GameBuildings.isConfirming());
+    if (!demolishActionAnchor.visible || modalBlocking) {
+      tileDemolishBtn.classList.add("is-hidden");
+      return;
+    }
+    tileDemolishBtn.classList.remove("is-hidden");
+  }
+
+  function layoutFloatingTileActions() {
+    const visibleBtns = [];
+    if (tileResearchBtn && !tileResearchBtn.classList.contains("is-hidden")) {
+      visibleBtns.push(tileResearchBtn);
+    }
+    if (tileTerraformBtn && !tileTerraformBtn.classList.contains("is-hidden")) {
+      visibleBtns.push(tileTerraformBtn);
+    }
+    if (tileRocketActionsEl && !tileRocketActionsEl.classList.contains("is-hidden")) {
+      if (tileRocketCargoBtn && !tileRocketCargoBtn.classList.contains("is-hidden")) {
+        visibleBtns.push(tileRocketCargoBtn);
+      }
+      if (tileRocketLaunchBtn && !tileRocketLaunchBtn.classList.contains("is-hidden")) {
+        visibleBtns.push(tileRocketLaunchBtn);
+      }
+    }
+    if (tileTradeActionsEl && !tileTradeActionsEl.classList.contains("is-hidden")) {
+      if (tileTradeToggleBtn && !tileTradeToggleBtn.classList.contains("is-hidden")) {
+        visibleBtns.push(tileTradeToggleBtn);
+      }
+      if (tileTradeUpgradeBtn && !tileTradeUpgradeBtn.classList.contains("is-hidden")) {
+        visibleBtns.push(tileTradeUpgradeBtn);
+      }
+    }
+    if (tileDemolishBtn && !tileDemolishBtn.classList.contains("is-hidden")) {
+      visibleBtns.push(tileDemolishBtn);
+    }
+
+    if (visibleBtns.length === 0) return;
+
+    let anchor = null;
+    if (demolishActionAnchor.visible) anchor = demolishActionAnchor;
+    else if (tradeActionAnchor.visible) anchor = tradeActionAnchor;
+    else if (rocketActionAnchor.visible) anchor = rocketActionAnchor;
+    else if (researchButtonAnchor.visible) {
+      anchor = { cx: researchButtonAnchor.x, cy: researchButtonAnchor.y + 42, halfClearX: 48, halfClearY: 44 };
+    } else if (terraformButtonAnchor.visible) {
+      anchor = { cx: terraformButtonAnchor.x, cy: terraformButtonAnchor.y + 42, halfClearX: 48, halfClearY: 44 };
+    }
+    if (!anchor) return;
+
+    const bounds =
+      window.GameBuildings && typeof window.GameBuildings.getLayoutBounds === "function"
+        ? window.GameBuildings.getLayoutBounds()
+        : null;
+    const minTopY = 66;
+    const maxBottomY =
+      bounds && bounds.open && bounds.mode === "bottom"
+        ? Math.max(minTopY + 50, height - bounds.height - 14)
+        : height - 18;
+
+    const clearX = clamp((anchor.halfClearX || 48) + 12, 54, 108);
+    const clearY = clamp((anchor.halfClearY || 44) + 12, 46, 86);
+    const cx = clamp(anchor.cx, 60, Math.max(60, width - 60));
+    const cy = clamp(anchor.cy, minTopY + 22, Math.max(minTopY + 22, maxBottomY - 22));
+
+    const placeBtn = function (btn, leftPx, topPx) {
+      const bw = btn.offsetWidth || 120;
+      const bh = btn.offsetHeight || 44;
+      const safeLeft = clamp(leftPx, 8, Math.max(8, width - bw - 8));
+      const safeTop = clamp(topPx, minTopY, Math.max(minTopY, maxBottomY - bh));
+      btn.style.transform = "translate3d(" + safeLeft.toFixed(1) + "px, " + safeTop.toFixed(1) + "px, 0)";
+    };
+
+    const placeCenteredRow = function (btns, rowTop) {
+      const gap = 10;
+      let totalW = 0;
+      const widths = [];
+      let maxH = 44;
+      for (let i = 0; i < btns.length; i++) {
+        const bw = btns[i].offsetWidth || 120;
+        const bh = btns[i].offsetHeight || 44;
+        widths.push(bw);
+        totalW += bw;
+        if (bh > maxH) maxH = bh;
+      }
+      totalW += gap * Math.max(0, btns.length - 1);
+      let cursorX = clamp(cx - totalW * 0.5, 8, Math.max(8, width - totalW - 8));
+      const safeTop = clamp(rowTop, minTopY, Math.max(minTopY, maxBottomY - maxH));
+      for (let i = 0; i < btns.length; i++) {
+        btns[i].style.transform = "translate3d(" + cursorX.toFixed(1) + "px, " + safeTop.toFixed(1) + "px, 0)";
+        cursorX += widths[i] + gap;
+      }
+    };
+
+    if (visibleBtns.length === 1) {
+      const b = visibleBtns[0];
+      const bw = b.offsetWidth || 120;
+      const bh = b.offsetHeight || 44;
+      const aboveTop = cy - clearY - bh;
+      const top = aboveTop >= minTopY ? aboveTop : Math.min(maxBottomY - bh, cy + clearY);
+      placeBtn(b, cx - bw * 0.5, top);
+      return;
+    }
+
+    if (visibleBtns.length === 2) {
+      const leftBtn = visibleBtns[0];
+      const rightBtn = visibleBtns[1];
+      const lw = leftBtn.offsetWidth || 120;
+      const lh = leftBtn.offsetHeight || 44;
+      const rw = rightBtn.offsetWidth || 120;
+      const rh = rightBtn.offsetHeight || 44;
+      const leftX = cx - clearX - lw;
+      const rightX = cx + clearX;
+      const fitsFlank = leftX >= 8 && rightX + rw <= width - 8;
+      if (fitsFlank) {
+        const rowY = clamp(cy - Math.max(lh, rh) * 0.5, minTopY, Math.max(minTopY, maxBottomY - Math.max(lh, rh)));
+        placeBtn(leftBtn, leftX, rowY);
+        placeBtn(rightBtn, rightX, rowY);
+      } else {
+        const aboveTop = cy - clearY - Math.max(lh, rh);
+        const top = aboveTop >= minTopY ? aboveTop : Math.min(maxBottomY - Math.max(lh, rh), cy + clearY);
+        placeCenteredRow([leftBtn, rightBtn], top);
+      }
+      return;
+    }
+
+    const leftBtn = visibleBtns[0];
+    const rightBtn = visibleBtns[1];
+    const topBtns = visibleBtns.slice(2);
+    const lw = leftBtn.offsetWidth || 120;
+    const lh = leftBtn.offsetHeight || 44;
+    const rw = rightBtn.offsetWidth || 120;
+    const rh = rightBtn.offsetHeight || 44;
+    const leftX = cx - clearX - lw;
+    const rightX = cx + clearX;
+    const fitsFlank = leftX >= 8 && rightX + rw <= width - 8;
+    const topRowH = topBtns[0] ? topBtns[0].offsetHeight || 44 : 44;
+    const topRowY = clamp(cy - clearY - topRowH, minTopY, Math.max(minTopY, maxBottomY - topRowH));
+
+    if (fitsFlank) {
+      const flankY = clamp(cy - Math.max(lh, rh) * 0.5, minTopY, Math.max(minTopY, maxBottomY - Math.max(lh, rh)));
+      placeBtn(leftBtn, leftX, flankY);
+      placeBtn(rightBtn, rightX, flankY);
+      const safeTopY = topRowY + topRowH + 8 <= flankY ? topRowY : Math.max(minTopY, flankY - topRowH - 8);
+      placeCenteredRow(topBtns, safeTopY);
+    } else {
+      placeCenteredRow(visibleBtns, topRowY);
+    }
+  }
+
+  function updateInspectManualActionState() {
+    if (!window.GameBuildings || typeof window.GameBuildings.syncInspectManualAction !== "function") return;
+    if (typeof window.GameBuildings.isOpen !== "function" || !window.GameBuildings.isOpen()) return;
+    const tId = selectedHexByPlanet[targetIndex];
+    if (!tId) return;
+    const placed = buildingsByPlanet[targetIndex] && buildingsByPlanet[targetIndex][tId];
+    const bDef = placed ? window.GameBuildings.getBuilding(placed.id) : null;
+    if (!placed || !bDef) return;
+
+    const now = performance.now();
+    if (bDef.manualBrickPerClick > 0) {
+      const cdTotal = bDef.manualBrickCooldownMs || 1500;
+      const remMs = Math.max(0, (placed.manualCooldownUntil || 0) - now);
+      const onCd = remMs > 0;
+      window.GameBuildings.syncInspectManualAction({
+        visible: true,
+        kind: "brick",
+        icon: "./assets/ui/icon-bricks.svg",
+        onCooldown: onCd,
+        cdPct: onCd ? Math.round(((cdTotal - remMs) / cdTotal) * 100) + "%" : "0%",
+        label: onCd
+          ? t("manual.btn_cooldown", { sec: (remMs / 1000).toFixed(1) })
+          : t("manual.btn_press", { amount: formatPlanetStat(getManualBrickYield(bDef)) })
+      });
+    } else if (bDef.manualEnergySlots > 0) {
+      const timer = placed.manualEnergyTimer || 0;
+      const maxSec = bDef.manualEnergyMaxSec || 3600;
+      const isActive = timer > 0;
+      const isCapped = timer >= maxSec - 0.5;
+      window.GameBuildings.syncInspectManualAction({
+        visible: true,
+        kind: "energy",
+        icon: "./assets/ui/icon-energy.svg",
+        isActive: isActive && !isCapped,
+        isCapped: isCapped,
+        label: isCapped
+          ? t("manual.btn_charge_max", { energy: formatPlanetStat(bDef.manualEnergySlots) })
+          : isActive
+            ? t("manual.btn_charge_active", {
+                energy: formatPlanetStat(bDef.manualEnergySlots),
+                time: formatManualDuration(timer)
+              })
+            : t("manual.btn_charge", { energy: formatPlanetStat(bDef.manualEnergySlots) })
+      });
+    } else if (bDef.manualTradeBricks > 0) {
+      const cdTotal = bDef.manualTradeCooldownMs || 1600;
+      const remMs = Math.max(0, (placed.manualCooldownUntil || 0) - now);
+      const onCd = remMs > 0;
+      const availBricks = Math.floor(bricksByPlanet[targetIndex] || 0);
+      const previewBricks = Math.min(availBricks, bDef.manualTradeBricks);
+      const previewCredits = previewBricks * (bDef.manualTradeCreditsPerBrick || 4);
+      window.GameBuildings.syncInspectManualAction({
+        visible: true,
+        kind: "trade",
+        icon: "./assets/ui/icon-credits.svg",
+        onCooldown: onCd,
+        isEmptyBricks: !onCd && availBricks <= 0,
+        cdPct: onCd ? Math.round(((cdTotal - remMs) / cdTotal) * 100) + "%" : "0%",
+        label: onCd
+          ? t("manual.btn_cooldown", { sec: (remMs / 1000).toFixed(1) })
+          : availBricks <= 0
+            ? t("manual.btn_no_bricks")
+            : t("manual.btn_launch_crate", { credits: formatPlanetStat(previewCredits) })
+      });
+    }
+  }
+
+  function shakeManualButton(btnEl) {
+    if (!btnEl) return;
+    btnEl.classList.remove("is-shake");
+    void btnEl.offsetWidth;
+    btnEl.classList.add("is-shake");
+    window.setTimeout(function () {
+      btnEl.classList.remove("is-shake");
+    }, 280);
+  }
+
+  function triggerManualBuildingAction(pId, tId, btnEl) {
+    const resolvedPlanetId = pId !== undefined && pId !== null && pId >= 0 ? pId : targetIndex;
+    const resolvedTileId =
+      tId !== undefined && tId !== null && tId !== "" ? String(tId) : selectedHexByPlanet[resolvedPlanetId];
+    const placed =
+      resolvedPlanetId >= 0 && resolvedTileId !== null && resolvedTileId !== undefined
+        ? buildingsByPlanet[resolvedPlanetId] && buildingsByPlanet[resolvedPlanetId][resolvedTileId]
+        : null;
+    const bDef = placed && window.GameBuildings ? window.GameBuildings.getBuilding(placed.id) : null;
+    if (!placed || !bDef) return;
+    pId = resolvedPlanetId;
+    tId = resolvedTileId;
+
+    const popupX = demolishActionAnchor.visible ? demolishActionAnchor.cx : width * 0.5;
+    const popupY = demolishActionAnchor.visible ? demolishActionAnchor.minY - 8 : height * 0.34;
+
+    if (bDef.manualBrickPerClick > 0) {
+      const now = performance.now();
+      if (now < (placed.manualCooldownUntil || 0)) {
+        shakeManualButton(btnEl);
+        return;
+      }
+      const gained = getManualBrickYield(bDef);
+      bricksByPlanet[pId] = (bricksByPlanet[pId] || 0) + gained;
+      placed.manualCooldownUntil = now + (bDef.manualBrickCooldownMs || 1500);
+      placed.manualPulseAt = now;
+      spawnFloatingTilePopup(
+        popupX,
+        popupY,
+        t("manual.popup_brick", { amount: formatPlanetStat(gained) }),
+        "#fbbf24",
+        now
+      );
+      updatePlanetBricksHud(true);
+      updateInspectManualActionState();
+      notifySave("manual_brick", false);
+      return;
+    }
+
+    if (bDef.manualEnergySlots > 0) {
+      const now = performance.now();
+      if (now < (placed.manualCooldownUntil || 0)) {
+        return;
+      }
+      const maxSec = bDef.manualEnergyMaxSec || 3600;
+      const curTimer = placed.manualEnergyTimer || 0;
+      if (curTimer >= maxSec - 0.5) {
+        shakeManualButton(btnEl);
+        const iconImg = '<img class="game-toast-icon" src="' + bDef.iconSrc + '" alt="" draggable="false" />';
+        showGameToast("<span>" + iconImg + t("toast.manual_energy_max", { building: '<strong class="game-toast-strong">' + bDef.name + "</strong>" }) + "</span>");
+        return;
+      }
+      const wasInactive = curTimer <= 0;
+      const addSec = bDef.manualEnergyClickSec || 180;
+      placed.manualEnergyTimer = Math.min(maxSec, curTimer + addSec);
+      placed.manualCooldownUntil = now + (bDef.manualEnergyCooldownMs || 350);
+      placed.manualPulseAt = now;
+      if (wasInactive) {
+        invalidatePlanetStats(pId);
+        updatePlanetEnergyHud(true);
+      }
+      spawnFloatingTilePopup(
+        popupX,
+        popupY,
+        placed.manualEnergyTimer >= maxSec - 0.5
+          ? t("manual.popup_energy_max")
+          : t("manual.popup_energy", { mins: Math.round((addSec / 60) * 10) / 10 }),
+        "#fde047",
+        now
+      );
+      updateInspectManualActionState();
+      notifySave("manual_energy", false);
+      return;
+    }
+
+    if (bDef.manualTradeBricks > 0) {
+      const now = performance.now();
+      if (now < (placed.manualCooldownUntil || 0)) {
+        shakeManualButton(btnEl);
+        return;
+      }
+      const availBricks = Math.floor(bricksByPlanet[pId] || 0);
+      if (availBricks <= 0) {
+        shakeManualButton(btnEl);
+        const iconImg = '<img class="game-toast-icon" src="' + bDef.iconSrc + '" alt="" draggable="false" />';
+        showGameToast(
+          "<span>" +
+            iconImg +
+            t("toast.manual_trade_no_bricks", {
+              building: '<strong class="game-toast-strong">' + bDef.name + "</strong>",
+              planet: '<strong class="game-toast-strong">' + (planets[pId] ? planets[pId].name : "") + "</strong>"
+            }) +
+            "</span>"
+        );
+        return;
+      }
+      const sold = Math.min(availBricks, bDef.manualTradeBricks);
+      const earned = sold * (bDef.manualTradeCreditsPerBrick || 4);
+      bricksByPlanet[pId] = Math.max(0, (bricksByPlanet[pId] || 0) - sold);
+      if (window.GameCurrencies && typeof window.GameCurrencies.add === "function") {
+        window.GameCurrencies.add("credits", earned);
+      }
+      placed.manualCooldownUntil = now + (bDef.manualTradeCooldownMs || 1600);
+      placed.manualPulseAt = now;
+      spawnManualCrateFlight(pId, tId, bDef, now);
+      spawnFloatingTilePopup(
+        popupX,
+        popupY,
+        t("manual.popup_trade", { credits: formatPlanetStat(earned), bricks: formatPlanetStat(sold) }),
+        "#34d399",
+        now
+      );
+      updatePlanetBricksHud(true);
+      updateInspectManualActionState();
+      notifySave("manual_trade", false);
+    }
   }
 
   // --- Main Render Loop ---
@@ -5019,6 +5371,7 @@
     terraformButtonAnchor.visible = false;
     rocketActionAnchor.visible = false;
     tradeActionAnchor.visible = false;
+    demolishActionAnchor.visible = false;
 
     let targetShiftX = 0;
     let targetShiftY = 0;
@@ -5048,14 +5401,15 @@
         const maxFitR = Math.min(availW * 0.43, availH * 0.45);
         targetScale = baseR > maxFitR && baseR > 0 ? clamp(maxFitR / baseR, 0.50, 1) : 1;
       } else if (bounds.mode === "bottom") {
-        const topHudClear = width >= 1040 ? 20 : 62;
-        const bottomPad = 14;
+        const isLandscape = width > height;
+        const topHudClear = isLandscape ? 10 : 58;
+        const bottomPad = isLandscape ? 8 : 12;
         const availH = Math.max(120, height - bounds.height - bottomPad - topHudClear);
         targetShiftX = 0;
         targetShiftY = topHudClear + availH * 0.5 - height * 0.47;
 
-        const maxFitR = Math.min(width * 0.42, availH * 0.44);
-        targetScale = baseR > maxFitR && baseR > 0 ? clamp(maxFitR / baseR, 0.45, 1) : 1;
+        const maxFitR = Math.min(width * 0.44, availH * 0.475);
+        targetScale = baseR > maxFitR && baseR > 0 ? clamp(maxFitR / baseR, 0.52, 1) : 1;
       }
     }
 
@@ -5192,15 +5546,6 @@
         characterRenameModalOpen;
       if (researchButtonAnchor.visible && !modalActive) {
         tileResearchBtn.classList.remove("is-hidden");
-        tileResearchBtn.classList.toggle("is-below", Boolean(researchButtonAnchor.isBelow));
-        tileResearchBtn.style.transform =
-          "translate3d(" +
-          researchButtonAnchor.x.toFixed(1) +
-          "px, " +
-          researchButtonAnchor.y.toFixed(1) +
-          "px, 0) translate(-50%, " +
-          (researchButtonAnchor.isBelow ? "0" : "-100%") +
-          ")";
       } else {
         tileResearchBtn.classList.add("is-hidden");
       }
@@ -5209,6 +5554,9 @@
     updateTerraformActionOverlay();
     updateRocketActionOverlay();
     updateTradeActionOverlay();
+    updateDemolishActionOverlay();
+    layoutFloatingTileActions();
+    updateInspectManualActionState();
     updateFollowRocketButton();
     } catch (err) {
       if (typeof console !== "undefined" && console.error) {
@@ -5229,6 +5577,10 @@
     return Math.hypot(p2.x - p1.x, p2.y - p1.y);
   }
 
+  function isTileFocusLocked() {
+    return Boolean(selectedHexByPlanet[targetIndex]);
+  }
+
   function onPointerDown(e) {
     if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
 
@@ -5238,6 +5590,22 @@
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch (_) { }
+    }
+
+    if (isTileFocusLocked()) {
+      if (activePointers.size > 1 || activePointerId !== null) return;
+      activePointerId = e.pointerId;
+      isDragging = true;
+      wasPinchGesture = false;
+      gestureMode = "locked-tap";
+      startSnapIndex = targetIndex;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      lastPointerTime = performance.now();
+      pointerVelocity = 0;
+      totalDragDistance = 0;
+      lastInteractionTime = lastPointerTime;
+      return;
     }
 
     if (activePointers.size === 2) {
@@ -5297,12 +5665,21 @@
         const unlocked = planets[idx] && planets[idx].unlocked;
         const hit = isHoveringPlanet && unlocked ? findHexAtPoint(e.clientX, e.clientY, false) : null;
         hoveredHexId = hit ? hit.hexId : null;
-        canvas.style.cursor = hit ? "pointer" : "grab";
+        canvas.style.cursor = hit ? "pointer" : (isTileFocusLocked() ? "default" : "grab");
       }
       return;
     }
 
     const now = performance.now();
+
+    if (gestureMode === "locked-tap" || isTileFocusLocked()) {
+      if (e.pointerId !== activePointerId) return;
+      totalDragDistance += Math.hypot(e.clientX - lastPointerX, e.clientY - lastPointerY);
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      lastPointerTime = now;
+      return;
+    }
 
     if (gestureMode === "pinch" && activePointers.size >= 2) {
       const curDist = getPinchDistance();
@@ -5409,6 +5786,7 @@
       return;
     }
     const isDoubleTap =
+      !isTileFocusLocked() &&
       onPlanet &&
       now - lastTapTime < DOUBLE_TAP_MS &&
       Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 36;
@@ -5441,11 +5819,7 @@
     if (hit) {
       const currentSelected = selectedHexByPlanet[hit.planetId];
       if (currentSelected === hit.hexId) {
-        selectedHexByPlanet[hit.planetId] = null;
-        selectionPulse = null;
-        if (window.GameBuildings) {
-          window.GameBuildings.close(false);
-        }
+        clearSelectionAndCloseBuildMenu();
       } else {
         selectedHexByPlanet[hit.planetId] = hit.hexId;
         const planet = planets[hit.planetId];
@@ -5460,11 +5834,7 @@
         }
       }
     } else if (!onPlanet) {
-      selectedHexByPlanet[startSnapIndex] = null;
-      selectionPulse = null;
-      if (window.GameBuildings) {
-        window.GameBuildings.close(false);
-      }
+      clearSelectionAndCloseBuildMenu();
     }
 
     lastInteractionTime = now;
@@ -5508,6 +5878,13 @@
       }
     }
 
+    if (finishedMode === "locked-tap") {
+      if (!wasCanceled && totalDragDistance < 18) {
+        handleTap(e);
+      }
+      return;
+    }
+
     if (!wasCanceled && totalDragDistance < 10) {
       handleTap(e);
       targetIndex = startSnapIndex;
@@ -5532,6 +5909,7 @@
 
   function onWheel(e) {
     e.preventDefault();
+    if (isTileFocusLocked()) return;
     const now = performance.now();
 
     if (isPointOnPlanet(e.clientX, e.clientY)) {
@@ -5685,13 +6063,13 @@
     handleSecretResetKeyPress(e.key);
 
     if (e.key === "ArrowRight") {
-      goToPlanet(targetIndex + 1);
+      if (!isTileFocusLocked()) goToPlanet(targetIndex + 1);
     } else if (e.key === "ArrowLeft") {
-      goToPlanet(targetIndex - 1);
+      if (!isTileFocusLocked()) goToPlanet(targetIndex - 1);
     } else if (e.key === "+" || e.key === "=") {
-      adjustZoom(ZOOM_STEP);
+      if (!isTileFocusLocked()) adjustZoom(ZOOM_STEP);
     } else if (e.key === "-" || e.key === "_") {
-      adjustZoom(-ZOOM_STEP);
+      if (!isTileFocusLocked()) adjustZoom(-ZOOM_STEP);
     } else if (e.key === "Escape") {
       if (resourceTooltipState.open) {
         closeResourceTooltip();
@@ -5701,11 +6079,7 @@
         window.GameBuildings.cancelConfirm();
         return;
       }
-      selectedHexByPlanet[targetIndex] = null;
-      selectionPulse = null;
-      if (window.GameBuildings) {
-        window.GameBuildings.close(false);
-      }
+      clearSelectionAndCloseBuildMenu();
     }
   }
 
@@ -5854,6 +6228,15 @@
       });
     }
 
+    if (tileDemolishBtn) {
+      tileDemolishBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (window.GameBuildings && typeof window.GameBuildings.openDemolishConfirm === "function") {
+          window.GameBuildings.openDemolishConfirm();
+        }
+      });
+    }
+
     if (tileTradeToggleBtn) {
       tileTradeToggleBtn.addEventListener("click", function (e) {
         e.stopPropagation();
@@ -5865,120 +6248,6 @@
 
         if (placed.id === "crash_base") {
           openCharacterRenameModal();
-          return;
-        }
-
-        if (bDef.manualBrickPerClick > 0) {
-          const now = performance.now();
-          if (now < (placed.manualCooldownUntil || 0)) {
-            tileTradeToggleBtn.classList.remove("is-shake");
-            void tileTradeToggleBtn.offsetWidth;
-            tileTradeToggleBtn.classList.add("is-shake");
-            window.setTimeout(function () { tileTradeToggleBtn.classList.remove("is-shake"); }, 280);
-            return;
-          }
-          const gained = getManualBrickYield(bDef);
-          bricksByPlanet[pId] = (bricksByPlanet[pId] || 0) + gained;
-          placed.manualCooldownUntil = now + (bDef.manualBrickCooldownMs || 1500);
-          placed.manualPulseAt = now;
-          spawnFloatingTilePopup(
-            tradeActionAnchor.cx,
-            tradeActionAnchor.minY - 8,
-            t("manual.popup_brick", { amount: formatPlanetStat(gained) }),
-            "#fbbf24",
-            now
-          );
-          updatePlanetBricksHud(true);
-          updateTradeActionOverlay();
-          notifySave("manual_brick", false);
-          return;
-        }
-
-        if (bDef.manualEnergySlots > 0) {
-          const now = performance.now();
-          if (now < (placed.manualCooldownUntil || 0)) {
-            return;
-          }
-          const maxSec = bDef.manualEnergyMaxSec || 3600;
-          const curTimer = placed.manualEnergyTimer || 0;
-          if (curTimer >= maxSec - 0.5) {
-            tileTradeToggleBtn.classList.remove("is-shake");
-            void tileTradeToggleBtn.offsetWidth;
-            tileTradeToggleBtn.classList.add("is-shake");
-            window.setTimeout(function () { tileTradeToggleBtn.classList.remove("is-shake"); }, 280);
-            const iconImg = '<img class="game-toast-icon" src="' + bDef.iconSrc + '" alt="" draggable="false" />';
-            showGameToast("<span>" + iconImg + t("toast.manual_energy_max", { building: '<strong class="game-toast-strong">' + bDef.name + "</strong>" }) + "</span>");
-            return;
-          }
-          const wasInactive = curTimer <= 0;
-          const addSec = bDef.manualEnergyClickSec || 180;
-          placed.manualEnergyTimer = Math.min(maxSec, curTimer + addSec);
-          placed.manualCooldownUntil = now + (bDef.manualEnergyCooldownMs || 350);
-          placed.manualPulseAt = now;
-          if (wasInactive) {
-            invalidatePlanetStats(pId);
-            updatePlanetEnergyHud(true);
-          }
-          spawnFloatingTilePopup(
-            tradeActionAnchor.cx,
-            tradeActionAnchor.minY - 8,
-            placed.manualEnergyTimer >= maxSec - 0.5
-              ? t("manual.popup_energy_max")
-              : t("manual.popup_energy", { mins: Math.round((addSec / 60) * 10) / 10 }),
-            "#fde047",
-            now
-          );
-          updateTradeActionOverlay();
-          notifySave("manual_energy", false);
-          return;
-        }
-
-        if (bDef.manualTradeBricks > 0) {
-          const now = performance.now();
-          if (now < (placed.manualCooldownUntil || 0)) {
-            tileTradeToggleBtn.classList.remove("is-shake");
-            void tileTradeToggleBtn.offsetWidth;
-            tileTradeToggleBtn.classList.add("is-shake");
-            window.setTimeout(function () { tileTradeToggleBtn.classList.remove("is-shake"); }, 280);
-            return;
-          }
-          const availBricks = Math.floor(bricksByPlanet[pId] || 0);
-          if (availBricks <= 0) {
-            tileTradeToggleBtn.classList.remove("is-shake");
-            void tileTradeToggleBtn.offsetWidth;
-            tileTradeToggleBtn.classList.add("is-shake");
-            window.setTimeout(function () { tileTradeToggleBtn.classList.remove("is-shake"); }, 280);
-            const iconImg = '<img class="game-toast-icon" src="' + bDef.iconSrc + '" alt="" draggable="false" />';
-            showGameToast(
-              "<span>" +
-                iconImg +
-                t("toast.manual_trade_no_bricks", {
-                  building: '<strong class="game-toast-strong">' + bDef.name + "</strong>",
-                  planet: '<strong class="game-toast-strong">' + (planets[pId] ? planets[pId].name : "") + "</strong>"
-                }) +
-                "</span>"
-            );
-            return;
-          }
-          const sold = Math.min(availBricks, bDef.manualTradeBricks);
-          const earned = sold * (bDef.manualTradeCreditsPerBrick || 4);
-          bricksByPlanet[pId] = Math.max(0, (bricksByPlanet[pId] || 0) - sold);
-          if (window.GameCurrencies && typeof window.GameCurrencies.add === "function") {
-            window.GameCurrencies.add("credits", earned);
-          }
-          placed.manualCooldownUntil = now + (bDef.manualTradeCooldownMs || 1600);
-          placed.manualPulseAt = now;
-          spawnManualCrateFlight(pId, tId, bDef, now);
-          spawnFloatingTilePopup(
-            tradeActionAnchor.cx,
-            tradeActionAnchor.minY - 8,
-            t("manual.popup_trade", { credits: formatPlanetStat(earned), bricks: formatPlanetStat(sold) }),
-            "#34d399",
-            now
-          );
-          updatePlanetBricksHud(true);
-          updateTradeActionOverlay();
-          notifySave("manual_trade", false);
           return;
         }
 
@@ -6247,6 +6516,9 @@
         getBuildingCountOnPlanet: countBuildingOnPlanet,
         getBuildingCountGlobal: countBuildingGlobal,
         getPlanetCostDiscount: getPlanetCostDiscount,
+        onManualAction: function (planetId, tileId, btnEl) {
+          triggerManualBuildingAction(planetId, tileId, btnEl);
+        },
         onPlace: function (buildingId) {
           const tileId = selectedHexByPlanet[targetIndex];
           if (!tileId) return;
@@ -6410,6 +6682,18 @@
         onClose: function () {
           selectedHexByPlanet[targetIndex] = null;
           selectionPulse = null;
+          researchButtonAnchor.visible = false;
+          terraformButtonAnchor.visible = false;
+          rocketActionAnchor.visible = false;
+          tradeActionAnchor.visible = false;
+          demolishActionAnchor.visible = false;
+          if (tileResearchBtn) tileResearchBtn.classList.add("is-hidden");
+          if (tileTerraformBtn) tileTerraformBtn.classList.add("is-hidden");
+          if (tileRocketActionsEl) tileRocketActionsEl.classList.add("is-hidden");
+          if (tileTradeActionsEl) tileTradeActionsEl.classList.add("is-hidden");
+          if (tileDemolishBtn) tileDemolishBtn.classList.add("is-hidden");
+          const activePlanet = planets[targetIndex];
+          if (activePlanet) activePlanet.lookTarget = null;
           lastInteractionTime = performance.now();
         }
       });
@@ -7057,7 +7341,7 @@
 
   function applyOfflineProgress(elapsedSec, extraLandedCount) {
     const minOfflineSec = Math.max(1, readEconomyNumber("save.minOfflineSeconds", 5));
-    const toastMinOfflineSec = Math.max(minOfflineSec, readEconomyNumber("save.toastMinOfflineSeconds", 60));
+    const toastMinOfflineSec = Math.max(minOfflineSec, readEconomyNumber("save.toastMinOfflineSeconds", 300));
     const maxOfflineSec = Math.max(60, readEconomyNumber("save.maxOfflineSeconds", 86400));
 
     const rawSec = Math.max(0, Number(elapsedSec) || 0);
@@ -7093,8 +7377,10 @@
     let gainedOre = 0;
     let gainedRp = 0;
     let initialBricksSum = 0;
+    let initialCitizensSum = 0;
     for (let i = 0; i < PLANET_COUNT; i++) {
       initialBricksSum += Math.max(0, bricksByPlanet[i] || 0);
+      initialCitizensSum += Math.max(0, Math.floor(citizensByPlanet[i] || 0));
     }
 
     if (dtTotal >= minOfflineSec) {
@@ -7210,10 +7496,13 @@
     }
 
     let finalBricksSum = 0;
+    let finalCitizensSum = 0;
     for (let i = 0; i < PLANET_COUNT; i++) {
       finalBricksSum += Math.max(0, bricksByPlanet[i] || 0);
+      finalCitizensSum += Math.max(0, Math.floor(citizensByPlanet[i] || 0));
     }
     const gainedBricks = Math.max(0, finalBricksSum - initialBricksSum);
+    const gainedCitizens = Math.max(0, finalCitizensSum - initialCitizensSum);
 
     if (window.GameCurrencies) {
       if (gainedCredits > 0 && typeof window.GameCurrencies.add === "function") {
@@ -7236,66 +7525,25 @@
     updatePlanetStatsHud(true);
     updateFollowRocketButton();
 
-    if (landedOffline > 0) {
-      showGameToast(
-        "<span>" +
-          '<img class="game-toast-icon" src="./assets/ui/bld-space-rocket-1.svg" alt="" draggable="false" />' +
-          t("save.offline_landed", { count: formatPlanetStat(landedOffline) }) +
-          "</span>",
-        "success"
-      );
-    }
+    const hasEarnedAnything =
+      Math.floor(gainedCredits) >= 1 ||
+      Math.floor(gainedBricks) >= 1 ||
+      Math.floor(gainedRp) >= 1 ||
+      gainedOre >= 0.01 ||
+      gainedCitizens >= 1 ||
+      landedOffline >= 1;
 
-    if (dtTotal >= toastMinOfflineSec) {
-      const gainParts = [];
-      if (Math.floor(gainedCredits) >= 1) {
-        gainParts.push(
-          '<span class="game-toast-pill"><img class="game-toast-pill-icon" src="./assets/ui/icon-credits.svg" alt="" draggable="false" /> ' +
-            t("save.gain_credits", { val: formatPlanetStat(gainedCredits) }) +
-            "</span>"
-        );
-      }
-      if (Math.floor(gainedBricks) >= 1) {
-        gainParts.push(
-          '<span class="game-toast-pill"><img class="game-toast-pill-icon" src="./assets/ui/icon-bricks.svg" alt="" draggable="false" /> ' +
-            t("save.gain_bricks", { val: formatPlanetStat(gainedBricks) }) +
-            "</span>"
-        );
-      }
-      if (Math.floor(gainedRp) >= 1) {
-        gainParts.push(
-          '<span class="game-toast-pill"><img class="game-toast-pill-icon" src="./assets/ui/icon-research.svg" alt="" draggable="false" /> ' +
-            t("save.gain_rp", { val: formatPlanetStat(gainedRp) }) +
-            "</span>"
-        );
-      }
-      if (gainedOre >= 1) {
-        gainParts.push(
-          '<span class="game-toast-pill"><img class="game-toast-pill-icon" src="./assets/ui/icon-ore.svg" alt="" draggable="false" /> ' +
-            t("save.gain_ore", { val: formatPlanetStat(gainedOre) }) +
-            "</span>"
-        );
-      } else if (gainedOre >= 0.01) {
-        gainParts.push(
-          '<span class="game-toast-pill"><img class="game-toast-pill-icon" src="./assets/ui/icon-ore.svg" alt="" draggable="false" /> ' +
-            t("save.gain_ore", { val: gainedOre.toFixed(2) }) +
-            "</span>"
-        );
-      }
-
-      if (gainParts.length > 0) {
-        const welcomeMsg = playerName
-          ? t("save.offline_welcome_named", {
-              name: escapeHtml(playerName),
-              duration: formatOfflineDuration(dtTotal),
-              gains: gainParts.join(t("save.gain_sep"))
-            })
-          : t("save.offline_welcome", {
-              duration: formatOfflineDuration(dtTotal),
-              gains: gainParts.join(t("save.gain_sep"))
-            });
-        showGameToast("<span>" + welcomeMsg + "</span>", "success");
-      }
+    if (hasEarnedAnything && dtTotal >= toastMinOfflineSec) {
+      openOfflineEarningsModal({
+        durationSec: dtTotal,
+        capped: rawSec >= maxOfflineSec,
+        credits: gainedCredits,
+        bricks: gainedBricks,
+        rp: gainedRp,
+        ore: gainedOre,
+        citizens: gainedCitizens,
+        landedCount: landedOffline
+      });
     }
 
     return {
@@ -7304,11 +7552,173 @@
       credits: gainedCredits,
       ore: gainedOre,
       bricks: gainedBricks,
-      rp: gainedRp
+      rp: gainedRp,
+      citizens: gainedCitizens
     };
   }
 
+  let pendingOfflineSummary = null;
+  const offlineEarningsModalEl = document.getElementById("offline-earnings-modal");
+  const offlineEarningsTitleEl = document.getElementById("offline-earnings-title");
+  const offlineEarningsDurationEl = document.getElementById("offline-earnings-duration");
+  const offlineEarningsListEl = document.getElementById("offline-earnings-list");
+  const offlineEarningsConfirmBtn = document.getElementById("btn-offline-earnings-confirm");
+
+  function closeOfflineEarningsModal() {
+    pendingOfflineSummary = null;
+    if (!offlineEarningsModalEl) return;
+    offlineEarningsModalEl.classList.add("is-hidden");
+    offlineEarningsModalEl.setAttribute("aria-hidden", "true");
+  }
+
+  function renderOfflineEarningsModal(summary) {
+    if (!offlineEarningsModalEl || !offlineEarningsListEl || !summary) return;
+
+    if (offlineEarningsTitleEl) {
+      offlineEarningsTitleEl.textContent = playerName
+        ? t("save.offline_modal_title_named", { name: playerName })
+        : t("save.offline_modal_title");
+    }
+
+    if (offlineEarningsDurationEl) {
+      const durText = formatOfflineDuration(summary.durationSec || 0);
+      offlineEarningsDurationEl.textContent = summary.capped
+        ? t("save.offline_away_capped", { duration: durText })
+        : t("save.offline_away_duration", { duration: durText });
+    }
+
+    const items = [];
+    if (Math.floor(summary.credits) >= 1) {
+      items.push({
+        icon: "./assets/ui/icon-credits.svg",
+        name: t("save.offline_item_credits"),
+        val: t("save.gain_credits", { val: formatPlanetStat(summary.credits) })
+      });
+    }
+    if (Math.floor(summary.bricks) >= 1) {
+      items.push({
+        icon: "./assets/ui/icon-bricks.svg",
+        name: t("save.offline_item_bricks"),
+        val: "+" + formatPlanetStat(summary.bricks)
+      });
+    }
+    if (Math.floor(summary.rp) >= 1) {
+      items.push({
+        icon: "./assets/ui/icon-research.svg",
+        name: t("save.offline_item_rp"),
+        val: t("save.gain_rp", { val: formatPlanetStat(summary.rp) })
+      });
+    }
+    if (summary.ore >= 1) {
+      items.push({
+        icon: "./assets/ui/icon-ore.svg",
+        name: t("save.offline_item_ore"),
+        val: "+" + formatPlanetStat(summary.ore)
+      });
+    } else if (summary.ore >= 0.01) {
+      items.push({
+        icon: "./assets/ui/icon-ore.svg",
+        name: t("save.offline_item_ore"),
+        val: "+" + summary.ore.toFixed(2)
+      });
+    }
+    if (summary.citizens >= 1) {
+      items.push({
+        icon: "./assets/ui/icon-citizen.svg",
+        name: t("save.offline_item_citizens"),
+        val: "+" + formatPlanetStat(summary.citizens)
+      });
+    }
+    if (summary.landedCount >= 1) {
+      items.push({
+        icon: "./assets/ui/bld-space-rocket-1.svg",
+        name: t("save.offline_item_rockets"),
+        val: "+" + formatPlanetStat(summary.landedCount)
+      });
+    }
+
+    if (items.length === 0) {
+      closeOfflineEarningsModal();
+      return;
+    }
+
+    offlineEarningsListEl.innerHTML = "";
+    offlineEarningsListEl.classList.toggle("is-single", items.length === 1);
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const row = document.createElement("div");
+      row.className = "offline-earnings-row";
+      row.setAttribute("role", "listitem");
+
+      const left = document.createElement("span");
+      left.className = "offline-earnings-row-left";
+
+      const iconEl = document.createElement("img");
+      iconEl.className = "offline-earnings-icon";
+      iconEl.src = item.icon;
+      iconEl.alt = "";
+      iconEl.draggable = false;
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "offline-earnings-name";
+      nameEl.textContent = item.name;
+
+      left.appendChild(iconEl);
+      left.appendChild(nameEl);
+
+      const valEl = document.createElement("span");
+      valEl.className = "offline-earnings-val";
+      valEl.textContent = item.val;
+
+      row.appendChild(left);
+      row.appendChild(valEl);
+      offlineEarningsListEl.appendChild(row);
+    }
+
+    offlineEarningsModalEl.classList.remove("is-hidden");
+    offlineEarningsModalEl.setAttribute("aria-hidden", "false");
+  }
+
+  function openOfflineEarningsModal(summary) {
+    if (!offlineEarningsModalEl || !summary) return;
+    if (window.GameIntro && typeof window.GameIntro.isActive === "function" && window.GameIntro.isActive()) {
+      return;
+    }
+
+    if (pendingOfflineSummary && !offlineEarningsModalEl.classList.contains("is-hidden")) {
+      pendingOfflineSummary.durationSec += summary.durationSec || 0;
+      pendingOfflineSummary.capped = Boolean(pendingOfflineSummary.capped || summary.capped);
+      pendingOfflineSummary.credits += summary.credits || 0;
+      pendingOfflineSummary.bricks += summary.bricks || 0;
+      pendingOfflineSummary.rp += summary.rp || 0;
+      pendingOfflineSummary.ore += summary.ore || 0;
+      pendingOfflineSummary.citizens += summary.citizens || 0;
+      pendingOfflineSummary.landedCount += summary.landedCount || 0;
+    } else {
+      pendingOfflineSummary = {
+        durationSec: summary.durationSec || 0,
+        capped: Boolean(summary.capped),
+        credits: summary.credits || 0,
+        bricks: summary.bricks || 0,
+        rp: summary.rp || 0,
+        ore: summary.ore || 0,
+        citizens: summary.citizens || 0,
+        landedCount: summary.landedCount || 0
+      };
+    }
+
+    renderOfflineEarningsModal(pendingOfflineSummary);
+  }
+
+  if (offlineEarningsConfirmBtn) {
+    offlineEarningsConfirmBtn.addEventListener("click", function () {
+      closeOfflineEarningsModal();
+    });
+  }
+
   function resetState() {
+    closeOfflineEarningsModal();
     activeFlights.length = 0;
     activeTradeFlights.length = 0;
     activeCrateFlights.length = 0;

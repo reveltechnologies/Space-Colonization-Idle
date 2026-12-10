@@ -50,7 +50,8 @@
       secret_reset_cancel: "Cancel Reset",
       terraform_tile: "Transform Tile",
       terraform_modal: "Transform Tile Terrain",
-      close_terraform_modal: "Close Transform Tile Modal"
+      close_terraform_modal: "Close Transform Tile Modal",
+      offline_earnings_modal: "Idle Earnings"
     },
     currencies: {
       credits: "Credits",
@@ -355,6 +356,7 @@
       confirm_demolish: "Confirm Demolish",
       demolish_notice: "Permanently demolishes {building} on this tile. Construction costs are not refunded.",
       built_badge: "BUILT",
+      manual_badge: "MANUAL",
       landed_badge: "LANDED",
       permanent_badge: "PERMANENT",
       max_per_planet: "Max {limit} / Planet",
@@ -629,7 +631,7 @@
       },
       citizens: {
         title: "Citizens",
-        description: "Colony workforce on this planet. Population grows automatically over time until housing capacity is full. Available citizens are assigned to operate structures that require crew."
+        description: "Workforce that staffs buildings and grows up to housing capacity."
       },
       energy: {
         title: "Energy",
@@ -644,6 +646,18 @@
       offline_welcome: "Welcome back ({duration})! Earned {gains}",
       offline_welcome_named: "Welcome back, {name} ({duration})! Earned {gains}",
       offline_landed: "{count} Space Rocket(s) landed while you were away!",
+      offline_modal_title: "Idle Earnings",
+      offline_modal_title_named: "Welcome Back, {name}!",
+      offline_away_duration: "Away for {duration}",
+      offline_away_capped: "Away for {duration} (Max)",
+      offline_subtitle: "Your colonies kept producing while you were away:",
+      offline_item_credits: "Space Credits",
+      offline_item_bricks: "Construction Bricks",
+      offline_item_rp: "Research Points",
+      offline_item_ore: "Space Ore",
+      offline_item_citizens: "New Citizens",
+      offline_item_rockets: "Rockets Landed",
+      offline_btn_confirm: "Confirm",
       gain_credits: "+{val} SC",
       gain_ore: "+{val} Ore",
       gain_bricks: "+{val} Bricks",

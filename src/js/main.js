@@ -353,7 +353,98 @@
     }
   }
 
+  const PRELOAD_CACHE_KEY = "sci_assets_warmed_v1";
+  const UI_ASSETS = [
+    "biome-ashlands.svg", "biome-canyon.svg", "biome-crater.svg", "biome-forest.svg",
+    "biome-glacier.svg", "biome-highlands.svg", "biome-lava.svg", "biome-mountains.svg",
+    "biome-ocean.svg", "biome-plains.svg", "biome-volcano.svg",
+    "bld-big-house.svg", "bld-botanical-garden.svg", "bld-brick-press.svg", "bld-builders-plaza.svg",
+    "bld-capacitor-core.svg", "bld-cargo-trampoline.svg", "bld-crash-base.svg", "bld-deep-mine.svg",
+    "bld-eco-arcology.svg", "bld-eco-dome.svg", "bld-flywheel-dynamo.svg", "bld-geo-terraformer.svg",
+    "bld-hand-crank.svg", "bld-helio-mirror.svg", "bld-house.svg", "bld-hydraulic-press.svg",
+    "bld-mega-quarry.svg", "bld-mine.svg", "bld-observatory.svg", "bld-orbital-bouncer.svg",
+    "bld-ore-research-station.svg", "bld-plasma-kiln.svg", "bld-quantum-array.svg", "bld-research-center.svg",
+    "bld-research-lab.svg", "bld-solar-array.svg", "bld-solar-cabin.svg", "bld-solar-panel.svg",
+    "bld-solar-tower.svg", "bld-space-rocket-1.svg", "bld-space-rocket-2.svg", "bld-spring-catapult.svg",
+    "bld-starlight-monument.svg", "bld-trade-rocket-1.svg", "bld-trade-rocket-2.svg", "bld-trade-rocket-3.svg",
+    "bld-villa.svg", "bld-wind-farm.svg", "bld-wind-turbine.svg", "bld-windmill.svg",
+    "cat-all.svg", "cat-colony.svg", "cat-decorations.svg", "cat-mining.svg",
+    "cat-power.svg", "cat-science.svg", "cat-terraforming.svg",
+    "icon-arrow.svg", "icon-bricks.svg", "icon-citizen.svg", "icon-close.svg",
+    "icon-credits.svg", "icon-edit.svg", "icon-energy.svg", "icon-lock.svg",
+    "icon-minus.svg", "icon-ore.svg", "icon-plus.svg", "icon-research.svg", "icon-scaling.svg", "icon-trash.svg",
+    "intro-ai.svg", "intro-nova7.svg",
+    "planet-oceanic.svg", "planet-rocky.svg", "planet-volcanic.svg",
+    "terrain-any.svg", "terrain-mountainous.svg", "terrain-solid.svg", "terrain-surface.svg"
+  ];
+  const preloadedImages = [];
+
+  function preloadAllAssets() {
+    let alreadyWarmed = false;
+    try {
+      alreadyWarmed = window.localStorage.getItem(PRELOAD_CACHE_KEY) === "1";
+    } catch (_) {
+      alreadyWarmed = false;
+    }
+
+    const screenEl = document.getElementById("boot-loading-screen");
+    const fillEl = document.getElementById("boot-loading-fill");
+    const showOneTimeScreen = Boolean(!alreadyWarmed && screenEl);
+
+    if (showOneTimeScreen) {
+      screenEl.classList.remove("is-hidden", "is-fading");
+    }
+
+    let settled = 0;
+    const total = UI_ASSETS.length;
+    let dismissed = false;
+
+    const finishLoading = () => {
+      if (dismissed) return;
+      dismissed = true;
+      try {
+        window.localStorage.setItem(PRELOAD_CACHE_KEY, "1");
+      } catch (_) {}
+      if (showOneTimeScreen && screenEl) {
+        if (fillEl) fillEl.style.width = "100%";
+        screenEl.classList.add("is-fading");
+        window.setTimeout(() => {
+          screenEl.classList.add("is-hidden");
+          screenEl.classList.remove("is-fading");
+        }, 250);
+      }
+    };
+
+    const onOneDone = () => {
+      settled++;
+      if (showOneTimeScreen && fillEl) {
+        fillEl.style.width = Math.round((settled / total) * 100) + "%";
+      }
+      if (settled >= total) {
+        finishLoading();
+      }
+    };
+
+    for (let i = 0; i < total; i++) {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = "./assets/ui/" + UI_ASSETS[i];
+      preloadedImages.push(img);
+      if (typeof img.decode === "function") {
+        img.decode().then(onOneDone, onOneDone);
+      } else {
+        img.onload = onOneDone;
+        img.onerror = onOneDone;
+      }
+    }
+
+    if (showOneTimeScreen) {
+      window.setTimeout(finishLoading, 2500);
+    }
+  }
+
   function init() {
+    preloadAllAssets();
     resizeCanvas();
     initNebulae();
     initStars();

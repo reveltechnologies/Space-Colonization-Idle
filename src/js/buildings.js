@@ -32,13 +32,11 @@
   }
 
   const CATEGORIES = [
-    { id: "all",          label: t("categories.all"),          iconSrc: "./assets/ui/cat-all.svg",          accent: "#ffc83a", badgeBg: "#fff6cc" },
-    { id: "power",        label: t("categories.power"),        iconSrc: "./assets/ui/cat-power.svg",        accent: "#ffc83a", badgeBg: "#fff6cc" },
-    { id: "mining",       label: t("categories.mining"),       iconSrc: "./assets/ui/cat-mining.svg",       accent: "#ffb13b", badgeBg: "#ffefd6" },
-    { id: "colony",       label: t("categories.colony"),       iconSrc: "./assets/ui/cat-colony.svg",       accent: "#ff6b5a", badgeBg: "#ffe6e3" },
-    { id: "science",      label: t("categories.science"),      iconSrc: "./assets/ui/cat-science.svg",      accent: "#37a8ff", badgeBg: "#e0f4ff" },
-    { id: "decorations",  label: t("categories.decorations"),  iconSrc: "./assets/ui/cat-decorations.svg",  accent: "#ec4899", badgeBg: "#fce7f3" },
-    { id: "terraforming", label: t("categories.terraforming"), iconSrc: "./assets/ui/cat-terraforming.svg", accent: "#14b8a6", badgeBg: "#ccfbf1" }
+    { id: "all",     label: t("categories.all"),     iconSrc: "./assets/ui/cat-all.svg",     accent: "#ffc83a", badgeBg: "#fff6cc" },
+    { id: "power",   label: t("categories.power"),   iconSrc: "./assets/ui/cat-power.svg",   accent: "#ffc83a", badgeBg: "#fff6cc" },
+    { id: "mining",  label: t("categories.mining"),  iconSrc: "./assets/ui/cat-mining.svg",  accent: "#ffb13b", badgeBg: "#ffefd6" },
+    { id: "colony",  label: t("categories.colony"),  iconSrc: "./assets/ui/cat-colony.svg",  accent: "#ff6b5a", badgeBg: "#ffe6e3" },
+    { id: "science", label: t("categories.science"), iconSrc: "./assets/ui/cat-science.svg", accent: "#37a8ff", badgeBg: "#e0f4ff" }
   ];
 
   const TERRAIN_GROUPS = {
@@ -652,8 +650,8 @@
     {
       id: "starlight_monument",
       name: t("buildings.starlight_monument.name"),
-      category: "decorations",
-      tag: t("categories.decorations"),
+      category: "colony",
+      tag: t("categories.colony"),
       terrain: "solid",
       nextVariantId: null,
       isCosmetic: true,
@@ -668,8 +666,8 @@
     {
       id: "helio_mirror",
       name: t("buildings.helio_mirror.name"),
-      category: "decorations",
-      tag: t("categories.decorations"),
+      category: "colony",
+      tag: t("categories.colony"),
       terrain: "solid",
       requiredResearch: "helio_optics",
       maxPerPlanet: 3,
@@ -686,8 +684,8 @@
     {
       id: "botanical_garden",
       name: t("buildings.botanical_garden.name"),
-      category: "decorations",
-      tag: t("categories.decorations"),
+      category: "colony",
+      tag: t("categories.colony"),
       terrain: "surface",
       requiredResearch: "civic_gardens",
       maxPerPlanet: 3,
@@ -704,8 +702,8 @@
     {
       id: "builders_plaza",
       name: t("buildings.builders_plaza.name"),
-      category: "decorations",
-      tag: t("categories.decorations"),
+      category: "colony",
+      tag: t("categories.colony"),
       terrain: "solid",
       requiredResearch: "modular_prefabs",
       maxPerPlanet: 2,
@@ -723,8 +721,8 @@
     {
       id: "geo_terraformer",
       name: t("buildings.geo_terraformer.name"),
-      category: "terraforming",
-      tag: t("categories.terraforming"),
+      category: "colony",
+      tag: t("categories.colony"),
       terrain: "any",
       requiredResearch: "planetary_terraforming",
       energyRequired: 2,
@@ -782,11 +780,19 @@
   }
 
   const BUILDINGS_BY_ID = Object.create(null);
+  const UPGRADE_ONLY_IDS = Object.create(null);
   for (let i = 0; i < BUILDINGS.length; i++) {
     BUILDINGS_BY_ID[BUILDINGS[i].id] = BUILDINGS[i];
+    if (BUILDINGS[i].nextVariantId) {
+      UPGRADE_ONLY_IDS[BUILDINGS[i].nextVariantId] = true;
+    }
   }
   if (BUILDINGS_BY_ID.small_house) {
     BUILDINGS_BY_ID.house = BUILDINGS_BY_ID.small_house;
+  }
+
+  function isManualBuildingDef(b) {
+    return Boolean(b && (b.manualBrickPerClick > 0 || b.manualEnergySlots > 0 || b.manualTradeBricks > 0));
   }
 
   const CATEGORIES_BY_ID = Object.create(null);
@@ -1072,6 +1078,22 @@
   const confirmCancelBtn = document.getElementById("btn-confirm-cancel");
   const confirmBuildBtn = document.getElementById("btn-confirm-build");
   const confirmBuildLabelEl = confirmBuildBtn ? confirmBuildBtn.querySelector(".build-confirm-btn-label") : null;
+  const inspectSceneEl = document.getElementById("build-inspect-scene");
+  const inspectStageEl = document.getElementById("build-inspect-stage");
+  const inspectCatBadgeEl = document.getElementById("build-inspect-cat-badge");
+  const inspectCatIconEl = document.getElementById("build-inspect-cat-icon");
+  const inspectIconEl = document.getElementById("build-inspect-icon");
+  const inspectNameEl = document.getElementById("build-inspect-name");
+  const inspectStatusEl = document.getElementById("build-inspect-status");
+  const inspectBadgesEl = document.getElementById("build-inspect-badges");
+  const inspectDescEl = document.getElementById("build-inspect-desc");
+  const inspectActionsEl = document.getElementById("build-inspect-actions");
+  const inspectManualBtn = document.getElementById("btn-inspect-manual-action");
+  const inspectManualIconEl = document.getElementById("inspect-manual-action-icon");
+  const inspectManualLabelEl = document.getElementById("inspect-manual-action-label");
+  let lastInspectManualIcon = "";
+  let lastInspectManualText = "";
+  let lastInspectManualCdPct = "";
 
   let activeCategory = "all";
   let currentPlanetId = 0;
@@ -1083,6 +1105,7 @@
   let pendingConfirmBuildingId = null;
   let pendingDemolishConfirm = false;
   let menuOpen = false;
+  let closeCleanupTimer = 0;
   let callbacks = {
     onPlace: null,
     onRemove: null,
@@ -1151,18 +1174,17 @@
   }
 
   function isCompactRightMode() {
-    return window.innerWidth > window.innerHeight && window.innerHeight <= 520;
+    return false;
   }
 
   function isPhoneBottomMode() {
-    if (isCompactRightMode()) return false;
-    return window.innerWidth <= 519 || (window.innerWidth <= 599 && window.innerHeight >= window.innerWidth);
+    return window.innerHeight <= 600 || window.innerWidth <= 599;
   }
 
   function getDrawerScale() {
     if (!drawerEl || !isPhoneBottomMode()) return 1;
     const raw = parseFloat(window.getComputedStyle(drawerEl).getPropertyValue("--drawer-scale"));
-    return Number.isFinite(raw) && raw > 0 ? raw : 0.72;
+    return Number.isFinite(raw) && raw > 0 ? raw : 0.65;
   }
 
   function syncDrawerScale() {
@@ -1172,9 +1194,12 @@
       return;
     }
     const naturalH = drawerEl.offsetHeight || 0;
-    const maxVisualH = Math.max(200, Math.round(window.innerHeight * 0.44));
-    const fitScale = naturalH > 0 ? maxVisualH / naturalH : 0.72;
-    const scale = Math.max(0.56, Math.min(0.72, fitScale));
+    const isLandscape = window.innerWidth > window.innerHeight;
+    const heightRatio = isLandscape ? 0.39 : 0.36;
+    const minVisualH = isLandscape ? 128 : 160;
+    const maxVisualH = Math.max(minVisualH, Math.round(window.innerHeight * heightRatio));
+    const fitScale = naturalH > 0 ? maxVisualH / naturalH : 0.65;
+    const scale = Math.max(0.46, Math.min(0.76, fitScale));
     drawerEl.style.setProperty("--drawer-scale", scale.toFixed(3));
   }
 
@@ -1430,6 +1455,7 @@
         if (b.id !== currentPlacedId) continue;
       } else {
         if (b.hiddenFromBuildMenu) continue;
+        if (UPGRADE_ONLY_IDS[b.id] && currentPlacedId !== b.id) continue;
         if (activeCategory !== "all" && b.category !== activeCategory) {
           continue;
         }
@@ -1437,17 +1463,28 @@
       const isBuilt = currentPlacedId === b.id;
       const isSpentBuilt = isBuilt && currentPlacedUsed;
       const isLandedBuilt = isBuilt && currentPlacedLanded;
+      const isManual = isManualBuildingDef(b);
       const researchLocked = isBuildingResearchLocked(b.id);
       const limitBlocked = !isBuilt && isBuildingPlanetLimitReached(b.id, currentPlanetId, currentPlacedId);
       const terrainOk = canBuildOnBiome(b.id, currentBiomeId);
       const affordable = canAffordBuilding(b.id, currentPlanetId);
-      const rank = isBuilt ? 0 : !researchLocked && !limitBlocked && terrainOk ? 1 : 2;
+      const buildableNow = !researchLocked && !limitBlocked && terrainOk;
+      let rank = 5;
+      if (isBuilt) {
+        rank = 0;
+      } else if (buildableNow) {
+        if (affordable && !isManual) rank = 1;
+        else if (affordable && isManual) rank = 2;
+        else if (!isManual) rank = 3;
+        else rank = 4;
+      }
       entries.push({
         b: b,
         idx: i,
         isBuilt: isBuilt,
         isSpentBuilt: isSpentBuilt,
         isLandedBuilt: isLandedBuilt,
+        isManual: isManual,
         researchLocked: researchLocked,
         limitBlocked: limitBlocked,
         terrainOk: terrainOk,
@@ -1495,11 +1532,286 @@
       const stage = document.createElement("span");
       stage.className = "build-card-stage";
 
+      const stageTopLeft = document.createElement("span");
+      stageTopLeft.className = "build-card-stage-outputs";
+
+      const createStagePill = function (toneClass, iconSrc, labelText, titleText, attrName, attrVal) {
+        const pill = createCardInfoChip(
+          "build-card-stage-pill " + toneClass,
+          "build-card-stage-pill-icon",
+          iconSrc,
+          "build-card-stage-pill-label",
+          labelText,
+          attrName,
+          attrVal
+        );
+        if (titleText) {
+          pill.title = titleText;
+        }
+        return pill;
+      };
+
+      const showInvalidTerrain = !isBuilt && !terrainOk;
+      if (isLandedBuilt && b.rocketCitizens > 0) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.citizens,
+            t("build.stat_plus_short", { count: formatCostValue(b.rocketCitizens) }),
+            formatCitizenGain(b.rocketCitizens)
+          )
+        );
+      } else if (isProtectedCard) {
+        if (b.citizenSlots && b.citizenSlots > 0) {
+          stageTopLeft.appendChild(
+            createStagePill(
+              "is-positive",
+              STAT_ICONS.citizens,
+              t("build.stat_plus_short", { count: formatCostValue(b.citizenSlots) }),
+              formatCitizenGain(b.citizenSlots)
+            )
+          );
+        }
+        if (b.energySlots && b.energySlots > 0) {
+          stageTopLeft.appendChild(
+            createStagePill(
+              "is-positive",
+              STAT_ICONS.energy,
+              t("build.stat_plus_short", { count: formatCostValue(b.energySlots) }),
+              formatEnergyGain(b.energySlots)
+            )
+          );
+        }
+        if (b.bricksPerSec && b.bricksPerSec > 0) {
+          stageTopLeft.appendChild(
+            createStagePill(
+              "is-positive",
+              STAT_ICONS.bricks,
+              formatProductionRate(b.bricksPerSec),
+              formatProductionRate(b.bricksPerSec)
+            )
+          );
+        }
+      } else if (!isBuilt && researchLocked) {
+        // No stage bubble for research-locked cards
+      } else if (!isBuilt && limitBlocked) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-warn",
+            STAT_ICONS.research,
+            t("build.max_per_planet", { limit: b.maxPerPlanet }),
+            t("build.max_per_planet", { limit: b.maxPerPlanet })
+          )
+        );
+      } else if (showInvalidTerrain) {
+        // No stage bubble for invalid terrain cards
+      } else if (b.citizenSlots && b.citizenSlots > 0 && b.energySlots && b.energySlots > 0) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.citizens,
+            t("build.stat_plus_short", { count: formatCostValue(b.citizenSlots) }),
+            formatCitizenGain(b.citizenSlots),
+            "data-citizen-slots",
+            b.citizenSlots
+          )
+        );
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.energy,
+            t("build.stat_plus_short", { count: formatCostValue(b.energySlots) }),
+            formatEnergyGain(b.energySlots),
+            "data-energy-slots",
+            b.energySlots
+          )
+        );
+      } else if (b.citizenSlots && b.citizenSlots > 0) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.citizens,
+            t("build.stat_plus_short", { count: formatCostValue(b.citizenSlots) }),
+            formatCitizenGain(b.citizenSlots),
+            "data-citizen-slots",
+            b.citizenSlots
+          )
+        );
+      } else if (b.energySlots && b.energySlots > 0) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.energy,
+            t("build.stat_plus_short", { count: formatCostValue(b.energySlots) }),
+            formatEnergyGain(b.energySlots),
+            "data-energy-slots",
+            b.energySlots
+          )
+        );
+      } else if (b.bricksPerSec && b.bricksPerSec > 0) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.bricks,
+            formatProductionRate(b.bricksPerSec),
+            formatProductionRate(b.bricksPerSec),
+            "data-bricks-rate",
+            b.bricksPerSec
+          )
+        );
+      } else if (b.manualBrickPerClick && b.manualBrickPerClick > 0) {
+        const brickClickText = t("manual.brick_chip", { amount: formatCostValue(b.manualBrickPerClick) });
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.bricks,
+            brickClickText,
+            brickClickText
+          )
+        );
+      } else if (b.manualEnergySlots && b.manualEnergySlots > 0) {
+        const energyFullText = t("manual.energy_chip", {
+          energy: formatCostValue(b.manualEnergySlots),
+          mins: formatRateNumber((b.manualEnergyClickSec || 180) / 60)
+        });
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.energy,
+            t("build.stat_plus_short", { count: formatCostValue(b.manualEnergySlots) }),
+            energyFullText
+          )
+        );
+      } else if (b.researchPerSec && b.researchPerSec > 0) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.research,
+            formatProductionRate(b.researchPerSec),
+            formatProductionRate(b.researchPerSec),
+            "data-research-rate",
+            b.researchPerSec
+          )
+        );
+      } else if (getBuildingOrePerSec(b) > 0) {
+        const orePerSec = getBuildingOrePerSec(b);
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.ore,
+            formatProductionRate(orePerSec),
+            formatProductionRate(orePerSec),
+            "data-ore-rate",
+            orePerSec
+          )
+        );
+      } else if (b.rocketTier) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-neutral",
+            b.specialtyIconSrc || b.iconSrc,
+            t("rocket.tier_chip", { tier: b.rocketTier }),
+            t("rocket.tier_chip", { tier: b.rocketTier })
+          )
+        );
+      } else if (b.tradeVariant || (b.manualTradeBricks && b.manualTradeBricks > 0)) {
+        const usedBricks = b.tradeVariant ? b.bricksPerLaunch : b.manualTradeBricks;
+        const earnedCredits = b.tradeVariant
+          ? b.bricksPerLaunch * b.creditsPerBrick
+          : b.manualTradeBricks * (b.manualTradeCreditsPerBrick || 4);
+        const pill = document.createElement("span");
+        pill.className = "build-card-stage-pill is-trade-exchange";
+        pill.title = t(b.tradeVariant ? "trade.rate_chip" : "manual.trade_chip", {
+          bricks: formatCostValue(usedBricks),
+          credits: formatCostValue(earnedCredits)
+        });
+
+        const crIcon = document.createElement("img");
+        crIcon.className = "build-card-stage-pill-icon";
+        crIcon.src = CURRENCY_ICONS.credits;
+        crIcon.alt = "";
+        crIcon.draggable = false;
+
+        const crLabel = document.createElement("span");
+        crLabel.className = "build-card-stage-pill-label is-positive";
+        crLabel.textContent = t("build.stat_plus_short", { count: formatCostValue(earnedCredits) });
+
+        const sep = document.createElement("span");
+        sep.className = "build-card-stage-pill-sep";
+        sep.textContent = "/";
+
+        const brIcon = document.createElement("img");
+        brIcon.className = "build-card-stage-pill-icon";
+        brIcon.src = STAT_ICONS.bricks;
+        brIcon.alt = "";
+        brIcon.draggable = false;
+
+        const brLabel = document.createElement("span");
+        brLabel.className = "build-card-stage-pill-label is-negative";
+        brLabel.textContent = "-" + formatCostValue(usedBricks);
+
+        pill.appendChild(crIcon);
+        pill.appendChild(crLabel);
+        pill.appendChild(sep);
+        pill.appendChild(brIcon);
+        pill.appendChild(brLabel);
+        stageTopLeft.appendChild(pill);
+      } else if (b.solarEnergyBonus && b.solarEnergyBonus > 0) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.energy,
+            "+" + Math.round(b.solarEnergyBonus * 100) + "%",
+            t("build.solar_boost_chip", { pct: Math.round(b.solarEnergyBonus * 100) })
+          )
+        );
+      } else if (b.citizenGrowthBonus && b.citizenGrowthBonus > 0) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            STAT_ICONS.citizens,
+            "+" + Math.round(b.citizenGrowthBonus * 100) + "%",
+            t("build.growth_boost_chip", { pct: Math.round(b.citizenGrowthBonus * 100) })
+          )
+        );
+      } else if (b.costDiscount && b.costDiscount > 0) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-positive",
+            b.iconSrc,
+            "-" + Math.round(b.costDiscount * 100) + "%",
+            t("build.cost_discount_chip", { pct: Math.round(b.costDiscount * 100) })
+          )
+        );
+      } else if (b.singleUseTerraformer) {
+        stageTopLeft.appendChild(
+          createStagePill(
+            "is-neutral",
+            "./assets/ui/cat-terraforming.svg",
+            t("build.terraform_single_use_chip"),
+            t("build.terraform_single_use_chip")
+          )
+        );
+      } else if (b.isCosmetic && b.specialtyLabel) {
+        // No stage bubble for cosmetic decoration cards
+      }
+
       if (isBuilt) {
         const badge = document.createElement("span");
         badge.className = "build-card-badge " + (isSpentBuilt ? "is-spent" : "is-built");
         badge.textContent = t(isSpentBuilt ? "build.spent_badge" : "build.built_badge");
-        stage.appendChild(badge);
+        stageTopLeft.appendChild(badge);
+      }
+
+      if (stageTopLeft.childNodes.length > 0) {
+        stage.appendChild(stageTopLeft);
+      }
+
+      if (!isBuilt && entry.isManual && !researchLocked && terrainOk) {
+        const manualBadge = document.createElement("span");
+        manualBadge.className = "build-card-badge is-manual";
+        manualBadge.textContent = t("build.manual_badge");
+        stage.appendChild(manualBadge);
       }
 
       const cat = getCategory(b.category);
@@ -1527,7 +1839,7 @@
       preview.appendChild(icon);
       stage.appendChild(preview);
 
-      if (b.energyRequired && b.energyRequired > 0) {
+      if ((isBuilt || (!researchLocked && !limitBlocked && terrainOk)) && b.energyRequired && b.energyRequired > 0) {
         const reqBadge = createCardInfoChip(
           "build-card-energy-req",
           "build-card-energy-req-icon",
@@ -1539,7 +1851,7 @@
         stage.appendChild(reqBadge);
       }
 
-      if (b.citizensRequired && b.citizensRequired > 0) {
+      if ((isBuilt || (!researchLocked && !limitBlocked && terrainOk)) && b.citizensRequired && b.citizensRequired > 0) {
         const citReqBadge = createCardInfoChip(
           "build-card-citizen-req",
           "build-card-citizen-req-icon",
@@ -1558,282 +1870,6 @@
       nameEl.className = "build-card-name";
       nameEl.textContent = b.name;
       info.appendChild(nameEl);
-
-      const showInvalidTerrain = !isBuilt && !terrainOk;
-      if (isLandedBuilt && b.rocketCitizens > 0) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-citizen-chip",
-            "build-citizen-icon",
-            STAT_ICONS.citizens,
-            "build-citizen-label",
-            formatCitizenGain(b.rocketCitizens)
-          )
-        );
-      } else if (isProtectedCard) {
-        const multiWrap = document.createElement("span");
-        multiWrap.className = "build-card-multi-chips";
-        if (b.citizenSlots && b.citizenSlots > 0) {
-          const cChip = createCardInfoChip(
-            "build-citizen-chip",
-            "build-citizen-icon",
-            STAT_ICONS.citizens,
-            "build-citizen-label",
-            t("build.stat_plus_short", { count: formatCostValue(b.citizenSlots) })
-          );
-          cChip.title = formatCitizenGain(b.citizenSlots);
-          multiWrap.appendChild(cChip);
-        }
-        if (b.energySlots && b.energySlots > 0) {
-          const eChip = createCardInfoChip(
-            "build-energy-chip",
-            "build-energy-icon",
-            STAT_ICONS.energy,
-            "build-energy-label",
-            t("build.stat_plus_short", { count: formatCostValue(b.energySlots) })
-          );
-          eChip.title = formatEnergyGain(b.energySlots);
-          multiWrap.appendChild(eChip);
-        }
-        if (b.bricksPerSec && b.bricksPerSec > 0) {
-          multiWrap.appendChild(
-            createCardInfoChip(
-              "build-bricks-chip",
-              "build-bricks-icon",
-              STAT_ICONS.bricks,
-              "build-bricks-label",
-              formatProductionRate(b.bricksPerSec)
-            )
-          );
-        }
-        info.appendChild(multiWrap);
-      } else if (!isBuilt && researchLocked) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-lock-chip",
-            "build-research-icon",
-            STAT_ICONS.research,
-            "build-research-label",
-            t("build.requires_research_chip")
-          )
-        );
-      } else if (!isBuilt && limitBlocked) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-limit-chip",
-            "build-research-icon",
-            STAT_ICONS.research,
-            "build-research-label",
-            t("build.max_per_planet", { limit: b.maxPerPlanet })
-          )
-        );
-      } else if (!showInvalidTerrain && b.citizenSlots && b.citizenSlots > 0 && b.energySlots && b.energySlots > 0) {
-        const multiWrap = document.createElement("span");
-        multiWrap.className = "build-card-multi-chips";
-        const cChip = createCardInfoChip(
-          "build-citizen-chip",
-          "build-citizen-icon",
-          STAT_ICONS.citizens,
-          "build-citizen-label",
-          t("build.stat_plus_short", { count: formatCostValue(b.citizenSlots) }),
-          "data-citizen-slots",
-          b.citizenSlots
-        );
-        cChip.title = formatCitizenGain(b.citizenSlots);
-        multiWrap.appendChild(cChip);
-        const eChip = createCardInfoChip(
-          "build-energy-chip",
-          "build-energy-icon",
-          STAT_ICONS.energy,
-          "build-energy-label",
-          t("build.stat_plus_short", { count: formatCostValue(b.energySlots) }),
-          "data-energy-slots",
-          b.energySlots
-        );
-        eChip.title = formatEnergyGain(b.energySlots);
-        multiWrap.appendChild(eChip);
-        info.appendChild(multiWrap);
-      } else if (!showInvalidTerrain && b.citizenSlots && b.citizenSlots > 0) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-citizen-chip",
-            "build-citizen-icon",
-            STAT_ICONS.citizens,
-            "build-citizen-label",
-            formatCitizenGain(b.citizenSlots),
-            "data-citizen-slots",
-            b.citizenSlots
-          )
-        );
-      } else if (!showInvalidTerrain && b.energySlots && b.energySlots > 0) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-energy-chip",
-            "build-energy-icon",
-            STAT_ICONS.energy,
-            "build-energy-label",
-            formatEnergyGain(b.energySlots),
-            "data-energy-slots",
-            b.energySlots
-          )
-        );
-      } else if (!showInvalidTerrain && b.bricksPerSec && b.bricksPerSec > 0) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-bricks-chip",
-            "build-bricks-icon",
-            STAT_ICONS.bricks,
-            "build-bricks-label",
-            formatProductionRate(b.bricksPerSec),
-            "data-bricks-rate",
-            b.bricksPerSec
-          )
-        );
-      } else if (!showInvalidTerrain && b.manualBrickPerClick && b.manualBrickPerClick > 0) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-bricks-chip",
-            "build-bricks-icon",
-            STAT_ICONS.bricks,
-            "build-bricks-label",
-            t("manual.brick_chip", { amount: formatCostValue(b.manualBrickPerClick) })
-          )
-        );
-      } else if (!showInvalidTerrain && b.manualEnergySlots && b.manualEnergySlots > 0) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-energy-chip",
-            "build-energy-icon",
-            STAT_ICONS.energy,
-            "build-energy-label",
-            t("manual.energy_chip", {
-              energy: formatCostValue(b.manualEnergySlots),
-              mins: formatRateNumber((b.manualEnergyClickSec || 180) / 60)
-            })
-          )
-        );
-      } else if (!showInvalidTerrain && b.researchPerSec && b.researchPerSec > 0) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-research-chip",
-            "build-research-icon",
-            STAT_ICONS.research,
-            "build-research-label",
-            formatProductionRate(b.researchPerSec),
-            "data-research-rate",
-            b.researchPerSec
-          )
-        );
-      } else if (!showInvalidTerrain && getBuildingOrePerSec(b) > 0) {
-        const orePerSec = getBuildingOrePerSec(b);
-        info.appendChild(
-          createCardInfoChip(
-            "build-ore-chip",
-            "build-ore-icon",
-            STAT_ICONS.ore,
-            "build-ore-label",
-            formatProductionRate(orePerSec),
-            "data-ore-rate",
-            orePerSec
-          )
-        );
-      } else if (!showInvalidTerrain && b.rocketTier) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-specialty-chip",
-            "build-terrain-icon",
-            b.specialtyIconSrc || b.iconSrc,
-            "build-terrain-label",
-            t("rocket.tier_chip", { tier: b.rocketTier })
-          )
-        );
-      } else if (!showInvalidTerrain && b.tradeVariant) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-trade-chip",
-            "build-bricks-icon",
-            CURRENCY_ICONS.credits,
-            "build-bricks-label",
-            t("trade.rate_chip", {
-              bricks: formatCostValue(b.bricksPerLaunch),
-              credits: formatCostValue(b.bricksPerLaunch * b.creditsPerBrick)
-            })
-          )
-        );
-      } else if (!showInvalidTerrain && b.manualTradeBricks && b.manualTradeBricks > 0) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-trade-chip",
-            "build-bricks-icon",
-            CURRENCY_ICONS.credits,
-            "build-bricks-label",
-            t("manual.trade_chip", {
-              bricks: formatCostValue(b.manualTradeBricks),
-              credits: formatCostValue(b.manualTradeBricks * (b.manualTradeCreditsPerBrick || 4))
-            })
-          )
-        );
-      } else if (!showInvalidTerrain && b.solarEnergyBonus && b.solarEnergyBonus > 0) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-decor-chip is-solar",
-            "build-energy-icon",
-            STAT_ICONS.energy,
-            "build-energy-label",
-            t("build.solar_boost_chip", { pct: Math.round(b.solarEnergyBonus * 100) })
-          )
-        );
-      } else if (!showInvalidTerrain && b.citizenGrowthBonus && b.citizenGrowthBonus > 0) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-decor-chip is-growth",
-            "build-citizen-icon",
-            STAT_ICONS.citizens,
-            "build-citizen-label",
-            t("build.growth_boost_chip", { pct: Math.round(b.citizenGrowthBonus * 100) })
-          )
-        );
-      } else if (!showInvalidTerrain && b.costDiscount && b.costDiscount > 0) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-decor-chip is-discount",
-            "build-terrain-icon",
-            b.iconSrc,
-            "build-terrain-label",
-            t("build.cost_discount_chip", { pct: Math.round(b.costDiscount * 100) })
-          )
-        );
-      } else if (!showInvalidTerrain && b.singleUseTerraformer) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-decor-chip is-terraform",
-            "build-terrain-icon",
-            "./assets/ui/cat-terraforming.svg",
-            "build-terrain-label",
-            t("build.terraform_single_use_chip")
-          )
-        );
-      } else if (!showInvalidTerrain && b.isCosmetic && b.specialtyLabel) {
-        info.appendChild(
-          createCardInfoChip(
-            "build-specialty-chip",
-            "build-terrain-icon",
-            b.specialtyIconSrc || b.iconSrc,
-            "build-terrain-label",
-            b.specialtyLabel
-          )
-        );
-      } else {
-        info.appendChild(
-          createCardInfoChip(
-            "build-terrain-chip " + (terrainOk ? "is-valid" : "is-invalid"),
-            "build-terrain-icon",
-            terrain.iconSrc,
-            "build-terrain-label",
-            terrain.label
-          )
-        );
-      }
 
       const actionBtn = document.createElement("span");
       actionBtn.className = "build-card-action";
@@ -1984,32 +2020,39 @@
     }
   }
 
-  function populateConfirmCardDetails(b) {
+  function populateCardDetailScene(b, targets) {
     const cat = getCategory(b.category);
     const terrain = getTerrainGroup(b.terrain);
+    const tStageEl = targets.stageEl;
+    const tCatBadgeEl = targets.catBadgeEl;
+    const tCatIconEl = targets.catIconEl;
+    const tIconEl = targets.iconEl;
+    const tNameEl = targets.nameEl;
+    const tBadgesEl = targets.badgesEl;
+    const tDescEl = targets.descEl;
 
-    if (confirmStageEl) {
-      confirmStageEl.style.setProperty("--cat-accent", b.accent);
+    if (tStageEl) {
+      tStageEl.style.setProperty("--cat-accent", b.accent);
     }
-    if (confirmCatBadgeEl) {
-      confirmCatBadgeEl.title = cat.label;
-      confirmCatBadgeEl.setAttribute("data-category-badge", cat.id);
-      confirmCatBadgeEl.style.setProperty("--cat-badge-bg", cat.badgeBg);
-      confirmCatBadgeEl.style.setProperty("--cat-badge-accent", cat.accent);
+    if (tCatBadgeEl) {
+      tCatBadgeEl.title = cat.label;
+      tCatBadgeEl.setAttribute("data-category-badge", cat.id);
+      tCatBadgeEl.style.setProperty("--cat-badge-bg", cat.badgeBg);
+      tCatBadgeEl.style.setProperty("--cat-badge-accent", cat.accent);
     }
-    if (confirmCatIconEl) {
-      confirmCatIconEl.src = cat.iconSrc;
+    if (tCatIconEl) {
+      tCatIconEl.src = cat.iconSrc;
     }
-    if (confirmIconEl) {
-      confirmIconEl.src = b.iconSrc;
+    if (tIconEl) {
+      tIconEl.src = b.iconSrc;
     }
-    if (confirmNameEl) {
-      confirmNameEl.textContent = b.name;
+    if (tNameEl) {
+      tNameEl.textContent = b.name;
     }
 
-    if (confirmBadgesEl) {
-      confirmBadgesEl.innerHTML = "";
-      confirmBadgesEl.appendChild(
+    if (tBadgesEl) {
+      tBadgesEl.innerHTML = "";
+      tBadgesEl.appendChild(
         createCardInfoChip(
           "build-confirm-cat-chip",
           "build-terrain-icon",
@@ -2018,7 +2061,7 @@
           cat.label
         )
       );
-      confirmBadgesEl.appendChild(
+      tBadgesEl.appendChild(
         createCardInfoChip(
           "build-terrain-chip is-valid",
           "build-terrain-icon",
@@ -2028,7 +2071,7 @@
         )
       );
       if (b.citizenSlots && b.citizenSlots > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-citizen-chip",
             "build-citizen-icon",
@@ -2041,7 +2084,7 @@
         );
       }
       if (b.energySlots && b.energySlots > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-energy-chip",
             "build-energy-icon",
@@ -2054,7 +2097,7 @@
         );
       }
       if (b.solarEnergyBonus && b.solarEnergyBonus > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-decor-chip is-solar",
             "build-energy-icon",
@@ -2065,7 +2108,7 @@
         );
       }
       if (b.citizenGrowthBonus && b.citizenGrowthBonus > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-decor-chip is-growth",
             "build-citizen-icon",
@@ -2076,7 +2119,7 @@
         );
       }
       if (b.costDiscount && b.costDiscount > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-decor-chip is-discount",
             "build-terrain-icon",
@@ -2085,7 +2128,7 @@
             t("build.cost_discount_chip", { pct: Math.round(b.costDiscount * 100) })
           )
         );
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-specialty-chip",
             "build-terrain-icon",
@@ -2096,7 +2139,7 @@
         );
       }
       if (b.singleUseTerraformer) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-decor-chip is-terraform",
             "build-terrain-icon",
@@ -2105,7 +2148,7 @@
             t("build.terraform_single_use_chip")
           )
         );
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-limit-chip",
             "build-research-icon",
@@ -2115,8 +2158,8 @@
           )
         );
       }
-      if (getBuildingDiscountPercent(b.id, currentPlanetId) > 0) {
-        confirmBadgesEl.appendChild(
+      if (!targets.isInspect && getBuildingDiscountPercent(b.id, currentPlanetId) > 0) {
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-discount-chip",
             "build-terrain-icon",
@@ -2127,7 +2170,7 @@
         );
       }
       if (b.bricksPerSec && b.bricksPerSec > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-bricks-chip",
             "build-bricks-icon",
@@ -2139,7 +2182,7 @@
           )
         );
       } else if (b.manualBrickPerClick && b.manualBrickPerClick > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-bricks-chip",
             "build-bricks-icon",
@@ -2148,7 +2191,7 @@
             t("manual.brick_chip", { amount: formatCostValue(b.manualBrickPerClick) })
           )
         );
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-specialty-chip",
             "build-terrain-icon",
@@ -2158,7 +2201,7 @@
           )
         );
       } else if (b.manualEnergySlots && b.manualEnergySlots > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-energy-chip",
             "build-energy-icon",
@@ -2167,7 +2210,7 @@
             formatEnergyGain(b.manualEnergySlots)
           )
         );
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-specialty-chip",
             "build-terrain-icon",
@@ -2177,7 +2220,7 @@
           )
         );
       } else if (b.manualTradeBricks && b.manualTradeBricks > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-trade-chip",
             "build-bricks-icon",
@@ -2189,7 +2232,7 @@
             })
           )
         );
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-specialty-chip",
             "build-terrain-icon",
@@ -2199,7 +2242,7 @@
           )
         );
       } else if (b.researchPerSec && b.researchPerSec > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-research-chip",
             "build-research-icon",
@@ -2212,7 +2255,7 @@
         );
       } else if (getBuildingOrePerSec(b) > 0) {
         const orePerSec = getBuildingOrePerSec(b);
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-ore-chip",
             "build-ore-icon",
@@ -2224,7 +2267,7 @@
           )
         );
       } else if (b.specialtyLabel && b.specialtyIconSrc) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-specialty-chip",
             "build-terrain-icon",
@@ -2234,7 +2277,7 @@
           )
         );
         if (b.rocketTier) {
-          confirmBadgesEl.appendChild(
+          tBadgesEl.appendChild(
             createCardInfoChip(
               "build-citizen-chip",
               "build-citizen-icon",
@@ -2243,7 +2286,7 @@
               t("rocket.crew_chip", { count: b.rocketCitizens })
             )
           );
-          confirmBadgesEl.appendChild(
+          tBadgesEl.appendChild(
             createCardInfoChip(
               "build-bricks-chip",
               "build-bricks-icon",
@@ -2256,7 +2299,7 @@
         if (b.tradeVariant) {
           const earnedPerLaunch = b.bricksPerLaunch * b.creditsPerBrick;
           const scPerSec = earnedPerLaunch / b.tradeIntervalSec;
-          confirmBadgesEl.appendChild(
+          tBadgesEl.appendChild(
             createCardInfoChip(
               "build-trade-chip",
               "build-bricks-icon",
@@ -2268,7 +2311,7 @@
               })
             )
           );
-          confirmBadgesEl.appendChild(
+          tBadgesEl.appendChild(
             createCardInfoChip(
               "build-energy-chip",
               "build-energy-icon",
@@ -2283,7 +2326,7 @@
         }
       }
       if (b.maxPerPlanet) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-limit-chip",
             "build-research-icon",
@@ -2293,19 +2336,19 @@
           )
         );
       }
-      if (b.costScaling) {
-        confirmBadgesEl.appendChild(
+      if (!targets.isInspect && b.costScaling) {
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-limit-chip",
             "build-ore-icon",
-            STAT_ICONS.ore,
+            "./assets/ui/icon-scaling.svg",
             "build-research-label",
             t("build.owned_scaling_chip", { count: getOwnedBuildingCount(b.id, currentPlanetId, b.costScaling.scope) })
           )
         );
       }
       if (b.energyRequired && b.energyRequired > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-energy-chip is-req",
             "build-energy-icon",
@@ -2318,7 +2361,7 @@
         );
       }
       if (b.citizensRequired && b.citizensRequired > 0) {
-        confirmBadgesEl.appendChild(
+        tBadgesEl.appendChild(
           createCardInfoChip(
             "build-citizen-chip is-req",
             "build-citizen-icon",
@@ -2332,8 +2375,132 @@
       }
     }
 
-    if (confirmDescEl) {
-      confirmDescEl.textContent = b.description || "";
+    if (tDescEl) {
+      tDescEl.textContent = b.description || "";
+    }
+  }
+
+  function populateConfirmCardDetails(b) {
+    populateCardDetailScene(b, {
+      stageEl: confirmStageEl,
+      catBadgeEl: confirmCatBadgeEl,
+      catIconEl: confirmCatIconEl,
+      iconEl: confirmIconEl,
+      nameEl: confirmNameEl,
+      badgesEl: confirmBadgesEl,
+      descEl: confirmDescEl,
+      isInspect: false
+    });
+  }
+
+  function openInspectScene(buildingId) {
+    const b = getBuilding(buildingId);
+    if (!b || !inspectSceneEl) return;
+
+    populateCardDetailScene(b, {
+      stageEl: inspectStageEl,
+      catBadgeEl: inspectCatBadgeEl,
+      catIconEl: inspectCatIconEl,
+      iconEl: inspectIconEl,
+      nameEl: inspectNameEl,
+      badgesEl: inspectBadgesEl,
+      descEl: inspectDescEl,
+      isInspect: true
+    });
+
+    if (currentPlacedLanded && inspectBadgesEl && b.rocketCitizens > 0) {
+      inspectBadgesEl.appendChild(
+        createCardInfoChip(
+          "build-citizen-chip",
+          "build-citizen-icon",
+          STAT_ICONS.citizens,
+          "build-citizen-label",
+          formatCitizenGain(b.rocketCitizens)
+        )
+      );
+    }
+
+    if (inspectStatusEl) {
+      let statusText = "";
+      let statusClass = "build-inspect-status";
+      if (isProtectedBuilding(b.id)) {
+        statusText = t("build.permanent_badge");
+        statusClass += " is-permanent";
+      } else if (currentPlacedLanded) {
+        statusText = t("build.landed_badge");
+        statusClass += " is-landed";
+      } else if (currentPlacedUsed) {
+        statusText = t("build.spent_badge");
+        statusClass += " is-spent";
+      } else {
+        statusClass += " is-hidden";
+      }
+      inspectStatusEl.className = statusClass;
+      inspectStatusEl.textContent = statusText;
+    }
+
+    const isManual = Boolean(b.manualBrickPerClick > 0 || b.manualEnergySlots > 0 || b.manualTradeBricks > 0);
+    if (inspectActionsEl) {
+      inspectActionsEl.classList.toggle("is-hidden", !isManual);
+    }
+    if (inspectManualBtn) {
+      inspectManualBtn.classList.toggle("tile-action-btn--manual-brick", Boolean(b.manualBrickPerClick > 0));
+      inspectManualBtn.classList.toggle("tile-action-btn--manual-energy", Boolean(b.manualEnergySlots > 0));
+      inspectManualBtn.classList.toggle("tile-action-btn--manual-trade", Boolean(b.manualTradeBricks > 0));
+      inspectManualBtn.classList.remove("is-cooldown", "is-active", "is-capped", "is-empty-bricks", "is-shake");
+      lastInspectManualIcon = "";
+      lastInspectManualText = "";
+      lastInspectManualCdPct = "";
+    }
+
+    if (drawerEl) {
+      drawerEl.classList.add("is-inspecting");
+      drawerEl.setAttribute("data-inspect-building", b.id);
+    }
+    inspectSceneEl.classList.remove("is-hidden");
+    inspectSceneEl.setAttribute("aria-hidden", "false");
+  }
+
+  function closeInspectScene() {
+    if (drawerEl) {
+      drawerEl.classList.remove("is-inspecting");
+      drawerEl.removeAttribute("data-inspect-building");
+    }
+    if (inspectSceneEl) {
+      inspectSceneEl.classList.add("is-hidden");
+      inspectSceneEl.setAttribute("aria-hidden", "true");
+    }
+    if (inspectActionsEl) {
+      inspectActionsEl.classList.add("is-hidden");
+    }
+  }
+
+  function syncInspectManualAction(state) {
+    if (!inspectManualBtn || !inspectActionsEl) return;
+    if (!menuOpen || !state || !state.visible || pendingConfirmBuildingId || pendingDemolishConfirm) {
+      return;
+    }
+    inspectActionsEl.classList.remove("is-hidden");
+    inspectManualBtn.classList.toggle("tile-action-btn--manual-brick", state.kind === "brick");
+    inspectManualBtn.classList.toggle("tile-action-btn--manual-energy", state.kind === "energy");
+    inspectManualBtn.classList.toggle("tile-action-btn--manual-trade", state.kind === "trade");
+    inspectManualBtn.classList.toggle("is-cooldown", Boolean(state.onCooldown));
+    inspectManualBtn.classList.toggle("is-active", Boolean(state.isActive));
+    inspectManualBtn.classList.toggle("is-capped", Boolean(state.isCapped));
+    inspectManualBtn.classList.toggle("is-empty-bricks", Boolean(state.isEmptyBricks));
+
+    const cdPct = state.cdPct || "0%";
+    if (cdPct !== lastInspectManualCdPct) {
+      lastInspectManualCdPct = cdPct;
+      inspectManualBtn.style.setProperty("--cd-pct", cdPct);
+    }
+    if (inspectManualIconEl && state.icon && state.icon !== lastInspectManualIcon) {
+      lastInspectManualIcon = state.icon;
+      inspectManualIconEl.src = state.icon;
+    }
+    if (inspectManualLabelEl && state.label !== undefined && state.label !== lastInspectManualText) {
+      lastInspectManualText = state.label;
+      inspectManualLabelEl.textContent = state.label;
     }
   }
 
@@ -2467,6 +2634,11 @@
       confirmSceneEl.classList.add("is-hidden");
       confirmSceneEl.setAttribute("aria-hidden", "true");
     }
+    if (menuOpen && currentPlacedId) {
+      openInspectScene(currentPlacedId);
+    } else {
+      closeInspectScene();
+    }
     syncRemoveButton();
     syncDrawerScale();
     syncShelfScroll();
@@ -2474,6 +2646,10 @@
   }
 
   function openForTile(planetId, tileId, placedBuildingId, biomeId, placedUsed, placedLanded) {
+    if (closeCleanupTimer) {
+      window.clearTimeout(closeCleanupTimer);
+      closeCleanupTimer = 0;
+    }
     closeConfirmScene();
     currentPlanetId = planetId;
     currentTileId = tileId;
@@ -2500,11 +2676,17 @@
 
     syncUnbuildableBanner(biome);
     syncRemoveButton();
-    renderCategories();
-    renderBuildingCards();
-    if (listEl) {
-      listEl.scrollTop = 0;
-      listEl.scrollLeft = 0;
+
+    if (currentPlacedId) {
+      openInspectScene(currentPlacedId);
+    } else {
+      closeInspectScene();
+      renderCategories();
+      renderBuildingCards();
+      if (listEl) {
+        listEl.scrollTop = 0;
+        listEl.scrollLeft = 0;
+      }
     }
 
     menuOpen = true;
@@ -2517,8 +2699,10 @@
     document.body.classList.add("build-menu-open");
 
     syncDrawerScale();
-    syncShelfScroll();
-    window.requestAnimationFrame(syncShelfScroll);
+    if (!currentPlacedId) {
+      syncShelfScroll();
+      window.requestAnimationFrame(syncShelfScroll);
+    }
   }
 
   function requestUpgradeForTile(planetId, tileId, placedBuildingId, biomeId, targetBuildingId) {
@@ -2553,7 +2737,15 @@
     }
     syncRemoveButton();
     if (menuOpen) {
-      renderBuildingCards();
+      if (currentPlacedId) {
+        openInspectScene(currentPlacedId);
+      } else {
+        closeInspectScene();
+        renderCategories();
+        renderBuildingCards();
+        syncShelfScroll();
+      }
+      syncDrawerScale();
     }
   }
 
@@ -2581,22 +2773,36 @@
       drawerEl.classList.toggle("is-protected-tile", isProtectedBuilding(currentPlacedId) || currentPlacedLanded);
     }
     syncRemoveButton();
-    renderBuildingCards();
+    if (currentPlacedId) {
+      openInspectScene(currentPlacedId);
+    } else {
+      closeInspectScene();
+      renderCategories();
+      renderBuildingCards();
+      syncShelfScroll();
+    }
     syncDrawerScale();
   }
 
   function close(notifyHandler) {
-    closeConfirmScene();
     if (listDragScroller) listDragScroller.cancel();
     if (catDragScroller) catDragScroller.cancel();
     if (scrollSyncRaf) {
       window.cancelAnimationFrame(scrollSyncRaf);
       scrollSyncRaf = 0;
     }
+    if (closeCleanupTimer) {
+      window.clearTimeout(closeCleanupTimer);
+      closeCleanupTimer = 0;
+    }
     if (!menuOpen && (!drawerEl || !drawerEl.classList.contains("is-open"))) {
+      closeConfirmScene();
+      closeInspectScene();
       return;
     }
     menuOpen = false;
+    pendingConfirmBuildingId = null;
+    pendingDemolishConfirm = false;
     currentTileId = null;
     currentPlacedId = null;
     currentPlacedUsed = false;
@@ -2607,6 +2813,14 @@
       drawerEl.setAttribute("aria-hidden", "true");
     }
     document.body.classList.remove("build-menu-open");
+
+    closeCleanupTimer = window.setTimeout(function () {
+      closeCleanupTimer = 0;
+      if (!menuOpen) {
+        closeConfirmScene();
+        closeInspectScene();
+      }
+    }, 280);
 
     if (notifyHandler && typeof callbacks.onClose === "function") {
       callbacks.onClose();
@@ -2643,6 +2857,28 @@
   if (removeBtn) {
     removeBtn.addEventListener("click", function () {
       openDemolishConfirmScene();
+    });
+  }
+
+  if (inspectManualBtn) {
+    let lastManualPointerTriggerAt = 0;
+    const fireManualAction = function (e) {
+      if (e) e.stopPropagation();
+      if (typeof callbacks.onManualAction === "function" && currentTileId !== null && currentTileId !== undefined) {
+        callbacks.onManualAction(currentPlanetId, currentTileId, inspectManualBtn);
+      }
+    };
+    inspectManualBtn.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      lastManualPointerTriggerAt = performance.now();
+      fireManualAction(e);
+    });
+    inspectManualBtn.addEventListener("click", function (e) {
+      if (performance.now() - lastManualPointerTriggerAt < 450) {
+        e.stopPropagation();
+        return;
+      }
+      fireManualAction(e);
     });
   }
 
@@ -7378,6 +7614,8 @@
     setHandlers: setHandlers,
     openForTile: openForTile,
     openConfirmForBuilding: openConfirmScene,
+    openDemolishConfirm: openDemolishConfirmScene,
+    syncInspectManualAction: syncInspectManualAction,
     updateCurrentBuilding: updateCurrentBuilding,
     refreshTileState: refreshTileState,
     refreshAffordability: refreshAffordability,

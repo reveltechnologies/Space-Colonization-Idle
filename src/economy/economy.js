@@ -31,7 +31,7 @@
       autosaveIntervalMs: 10000,
       debounceMs: 500,
       minOfflineSeconds: 5,
-      toastMinOfflineSeconds: 60,
+      toastMinOfflineSeconds: 300,
       maxOfflineSeconds: 86400
     },
 

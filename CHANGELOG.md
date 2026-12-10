@@ -5,6 +5,38 @@ All notable changes to **Space Colonization: Idle** will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0-beta.1] - 2026-12-10
+
+### Added
+- **Built-Tile Inspector & In-Menu Manual Actions (`src/index.html`, `src/js/buildings.js`, `src/js/planets.js`, `src/css/style.css`)**:
+  - Selecting an occupied tile now opens a dedicated **Building Inspector** scene (`#build-inspect-scene`) displaying the building's artwork, category, description, and resource generation/consumption chips instead of the build catalog.
+  - Moved manual producer controls (`Press`, `Charge`, `Launch Crate`) inside the inspector (`#btn-inspect-manual-action`) with live cooldown/timer sync and `pointerdown` responsiveness.
+- **Offline Idle Earnings Modal (`src/index.html`, `src/js/planets.js`, `src/css/style.css`, `src/lang/en_us.js`, `src/economy/economy.js`)**:
+  - Added `#offline-earnings-modal` with a persistent **Confirm** button and game-icon breakdown when returning after 5+ minutes offline (`toastMinOfflineSeconds: 300`).
+- **One-Time First-Launch Asset Preloader (`src/index.html`, `src/js/main.js`, `src/css/style.css`)**:
+  - Added `preloadAllAssets()` to pre-decode all UI SVGs on startup, displaying `#boot-loading-screen` once on first launch (`sci_assets_warmed_v1`) and warming silently on subsequent opens.
+- **Visual Citizens Tooltip Dashboard & Top-Left Icon Header (`src/js/planets.js`, `src/index.html`, `src/css/style.css`, `src/lang/en_us.js`)**:
+  - Replaced plain text in the Citizens tooltip with Free/Working/Housing metric cards, a segmented capacity bar, and a live growth progress bar, and anchored the resource icon top-left across all resource tooltips.
+- **Custom Scaling Icon (`src/assets/ui/icon-scaling.svg`, `src/js/buildings.js`, `src/js/main.js`)**:
+  - Added `icon-scaling.svg` (upward chart) for the `Owned: ... (Scales)` chip.
+
+### Changed
+- **Streamlined Building Catalog & Automation-First Sorting (`src/js/buildings.js`, `src/css/style.css`, `src/lang/en_us.js`)**:
+  - Consolidated categories from 7 to 5 (`All`, `Power`, `Mining`, `Colony`, `Science`) by folding Decorations and Terraforming into `Colony`.
+  - Filtered Tier 2/3 upgrade variants out of the initial catalog (keeping them accessible via the **Upgrade** action) and sorted affordable automated buildings ahead of `MANUAL` starter machines (badged bottom-right).
+  - Widened building cards (`192px` desktop / `184px` mobile), moved production pills to the top-left of card images with green `+` / red `-` values (and `(credits) +... / (bricks) -...` for trade buildings), removed under-name stat bubbles, and hid consumption/terrain/research/cosmetic tags on unbuildable cards.
+- **Unified Bottom-Center Phone Drawer & Larger Planet Framing (`src/css/style.css`, `src/js/buildings.js`, `src/js/planets.js`)**:
+  - Replaced the right-side landscape phone drawer with the scaled bottom-center drawer across all phone viewports and increased planet framing size above the open menu.
+- **Locked Tile Camera & Symmetrical Floating Actions (`src/js/planets.js`, `src/index.html`, `src/css/style.css`)**:
+  - Locked planet orbit, swipe, and zoom while a tile is focused (unlocking on Close, outer-space tap, tile re-tap, or `Escape`).
+  - Moved **Demolish** to a floating world-anchored button (`#btn-tile-demolish`) and unified all floating buttons under `layoutFloatingTileActions()` with symmetrical flanking/triangle placement, zoom-capped clearance, and drawer clamping.
+
+### Fixed
+- **Android `androidx.fragment` SDK Update (`src/android/app/build.gradle`)**:
+  - Added explicit `implementation 'androidx.fragment:fragment:1.9.1'` to replace the outdated transitive `1.0.0` version reported by Google Play SDK Index.
+- **Manual Producer Click Reliability & UI Polish (`src/js/planets.js`, `src/js/buildings.js`, `src/css/style.css`)**:
+  - Hoisted `triggerManualBuildingAction()` to module scope to fix a `ReferenceError` on manual clicks, deferred inspector cleanup until after the drawer close animation completes, removed transform transitions and disabled-hover glow on floating buttons, and fixed `.terraform-modal-btn` chunky Confirm/Cancel styling.
+
 ## [0.3.2-beta.1] - 2026-12-06
 
 ### Fixed

@@ -125,9 +125,9 @@
           <span id="hud-resource-tooltip-title" class="hud-resource-tooltip-title">Space Credits</span>
           <span id="hud-resource-tooltip-tag" class="hud-resource-tooltip-tag">Global Currency</span>
         </div>
-        <div id="hud-resource-tooltip-stat" class="hud-resource-tooltip-stat">500</div>
       </div>
     </div>
+    <div id="hud-resource-tooltip-stat" class="hud-resource-tooltip-stat">500</div>
     <p id="hud-resource-tooltip-desc" class="hud-resource-tooltip-desc"></p>
   </div>
 
@@ -169,6 +169,12 @@
       <span id="tile-trade-upgrade-label" class="tile-action-label">Upgrade</span>
     </button>
   </div>
+
+  <!-- Floating World-Anchored Tile Action Button (Demolish Building) -->
+  <button id="btn-tile-demolish" class="tile-action-btn tile-action-btn--demolish is-hidden" type="button" aria-label="Demolish Building" data-i18n-aria-label="aria.demolish_building">
+    <img class="tile-action-icon" src="./assets/ui/icon-trash.svg" alt="" draggable="false" />
+    <span class="tile-action-label" data-i18n="build.demolish">Demolish</span>
+  </button>
 
   <!-- Floating Follow Rocket Button (During Active Interplanetary Flight) -->
   <button id="btn-follow-rocket" class="follow-rocket-btn is-hidden" type="button" aria-label="Follow Rocket" data-i18n-aria-label="aria.follow_rocket">
@@ -214,10 +220,6 @@
       <div id="build-categories" class="build-categories" role="tablist" aria-label="Building Categories" data-i18n-aria-label="aria.building_categories"></div>
 
       <div class="build-header-actions">
-        <button id="btn-remove-building" class="build-remove-btn is-hidden" type="button" aria-label="Demolish Building" data-i18n-aria-label="aria.demolish_building">
-          <img class="btn-icon-sm" src="./assets/ui/icon-trash.svg" alt="" draggable="false" />
-          <span class="build-remove-label" data-i18n="build.demolish">Demolish</span>
-        </button>
         <button id="btn-close-build" class="build-close-btn" type="button" aria-label="Close Building Menu" data-i18n-aria-label="aria.close_building_menu">
           <img class="btn-icon-md" src="./assets/ui/icon-close.svg" alt="" draggable="false" />
         </button>
@@ -234,6 +236,37 @@
       <button id="btn-shelf-next" class="build-shelf-nav build-shelf-nav--next is-hidden" type="button" aria-label="Scroll Buildings Right" data-i18n-aria-label="aria.scroll_buildings_right">
         <img class="shelf-nav-icon" src="./assets/ui/icon-arrow.svg" alt="" draggable="false" />
       </button>
+    </div>
+
+    <div id="build-inspect-scene" class="build-inspect-scene is-hidden" role="region" aria-label="Building Details" aria-hidden="true">
+      <div class="build-confirm-card build-inspect-card">
+        <div class="build-confirm-main build-inspect-main">
+          <div id="build-inspect-stage" class="build-confirm-stage build-inspect-stage">
+            <span id="build-inspect-cat-badge" class="build-card-cat-badge">
+              <img id="build-inspect-cat-icon" class="build-card-cat-icon" src="./assets/ui/cat-all.svg" alt="" draggable="false" />
+            </span>
+            <span class="build-confirm-preview build-inspect-preview">
+              <img id="build-inspect-icon" class="build-confirm-icon build-inspect-icon" src="./assets/ui/bld-mine.svg" alt="" draggable="false" />
+            </span>
+          </div>
+
+          <div class="build-confirm-details build-inspect-details">
+            <div class="build-confirm-head build-inspect-head">
+              <h3 id="build-inspect-name" class="build-confirm-name build-inspect-name">Mine</h3>
+              <span id="build-inspect-status" class="build-inspect-status is-hidden"></span>
+            </div>
+            <div id="build-inspect-badges" class="build-confirm-badges build-inspect-badges"></div>
+            <p id="build-inspect-desc" class="build-confirm-desc build-inspect-desc"></p>
+          </div>
+        </div>
+
+        <div id="build-inspect-actions" class="build-inspect-actions is-hidden">
+          <button id="btn-inspect-manual-action" class="build-inspect-manual-btn" type="button">
+            <img id="inspect-manual-action-icon" class="build-inspect-manual-icon" src="./assets/ui/icon-bricks.svg" alt="" draggable="false" />
+            <span id="inspect-manual-action-label" class="build-inspect-manual-label">Press</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <div id="build-confirm-scene" class="build-confirm-scene is-hidden" role="region" aria-label="Confirm Building Construction" data-i18n-aria-label="aria.confirm_building_construction" aria-hidden="true">
@@ -472,6 +505,30 @@
     </div>
   </div>
 
+  <!-- Offline Idle Earnings Modal -->
+  <div id="offline-earnings-modal" class="terraform-modal offline-earnings-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="offline-earnings-title" aria-label="Idle Earnings" data-i18n-aria-label="aria.offline_earnings_modal" aria-hidden="true">
+    <div class="terraform-modal-backdrop offline-earnings-backdrop"></div>
+    <div class="terraform-modal-panel offline-earnings-panel" role="document">
+      <div class="terraform-modal-header offline-earnings-header">
+        <div class="terraform-modal-title-stack offline-earnings-title-stack">
+          <img class="offline-earnings-header-icon" src="./assets/ui/icon-citizen.svg" alt="" draggable="false" />
+          <div class="terraform-modal-title-meta">
+            <h3 id="offline-earnings-title" class="terraform-modal-title" data-i18n="save.offline_modal_title">Idle Earnings</h3>
+            <span id="offline-earnings-duration" class="offline-earnings-duration"></span>
+          </div>
+        </div>
+      </div>
+
+      <p class="offline-earnings-subtitle" data-i18n="save.offline_subtitle">Your colonies kept producing while you were away:</p>
+
+      <div id="offline-earnings-list" class="offline-earnings-list" role="list"></div>
+
+      <div class="terraform-modal-footer offline-earnings-footer">
+        <button id="btn-offline-earnings-confirm" class="terraform-modal-btn terraform-modal-btn--confirm offline-earnings-confirm-btn" type="button" data-i18n="save.offline_btn_confirm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Opening Story Cinematic Overlay (Native Studio Command UI) -->
   <div id="intro-cinematic" class="intro-cinematic is-hidden" role="dialog" aria-modal="true" aria-label="Opening Story" data-i18n-aria-label="aria.intro_cinematic" aria-hidden="true">
     <canvas id="intro-canvas" aria-hidden="true"></canvas>
@@ -560,6 +617,18 @@
       <div class="secret-reset-actions">
         <button id="btn-secret-reset-cancel" class="secret-reset-btn secret-reset-btn--cancel" type="button" aria-label="Cancel Reset" data-i18n-aria-label="aria.secret_reset_cancel" data-i18n="reset_modal.btn_cancel">Cancel</button>
         <button id="btn-secret-reset-confirm" class="secret-reset-btn secret-reset-btn--confirm" type="button" aria-label="Confirm Reset" data-i18n-aria-label="aria.secret_reset_confirm" data-i18n="reset_modal.btn_confirm">Yes, Reset Everything</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- One-Time First-Launch Asset Preloader -->
+  <div id="boot-loading-screen" class="boot-loading-screen is-hidden" role="status" aria-live="polite" aria-label="Loading Game Assets">
+    <div class="boot-loading-card">
+      <img class="boot-loading-emblem" src="./assets/ui/planet-rocky.svg" alt="" draggable="false" />
+      <h2 class="boot-loading-title">Space Colonization: Idle</h2>
+      <p id="boot-loading-label" class="boot-loading-label">Preparing colony assets...</p>
+      <div class="boot-loading-track">
+        <div id="boot-loading-fill" class="boot-loading-fill"></div>
       </div>
     </div>
   </div>
