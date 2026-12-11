@@ -5,6 +5,17 @@ All notable changes to **Space Colonization: Idle** will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0-beta.2] - 2026-12-11
+
+### Fixed
+- **Research Tree Modal Phone Fit & Stable Dimensions (`src/css/style.css`)**:
+  - Locked `.research-modal-panel` to a consistent fixed height (`min(620px, calc(100dvh - 24px))` on desktop and full safe-area viewport fit under `max-height: 600px` on landscape phones) so switching between 1-track and 2-track tabs or opening node details never resizes or shifts the modal.
+  - Changed `.research-tree-body` from `flex-shrink: 0` to `flex: 1 1 0%; min-height: 0; overflow: auto` so the bottom node detail card and Research button always remain 100% visible inside phone viewports.
+
+### Changed
+- **Release Version Bump (`src/manifest.json`, `src/android/app/build.gradle`)**:
+  - Bumped `"version"` to `"0.4.0-beta.2"` and `"version_code"` to `5`.
+
 ## [0.4.0-beta.1] - 2026-12-10
 
 ### Added
