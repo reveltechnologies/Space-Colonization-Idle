@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Changed `.research-tree-body` from `flex-shrink: 0` to `flex: 1 1 0%; min-height: 0; overflow: auto` so the bottom node detail card and Research button always remain 100% visible inside phone viewports.
 
 ### Changed
+- **Phone Building Menu Readability (`src/js/buildings.js`, `src/css/style.css`)**:
+  - Increased the phone bottom-drawer scale range (`0.58`–`0.84`, default `0.74`, up to `45%` landscape / `42%` portrait viewport height) so building cards and text are easier to read on mobile screens.
 - **Release Version Bump (`src/manifest.json`, `src/android/app/build.gradle`)**:
   - Bumped `"version"` to `"0.4.0-beta.2"` and `"version_code"` to `5`.
 
@@ -57,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Adjusted `createDragScroller()` pointer deltas by the active drawer scale for accurate 1:1 drag scrolling.
 
 ### Changed
+- **Phone Building Menu Readability (`src/js/buildings.js`, `src/css/style.css`)**:
+  - Increased the phone bottom-drawer scale range (`0.58`–`0.84`, default `0.74`, up to `45%` landscape / `42%` portrait viewport height) so building cards and text are easier to read on mobile screens.
 - **Release Version Bump (`src/manifest.json`, `src/android/app/build.gradle`)**:
   - Bumped `"version"` to `"0.3.2-beta.1"` and `"version_code"` to `3` for the signed release Android App Bundle (`build/release/app-release.aab`).
 

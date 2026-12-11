@@ -1184,7 +1184,7 @@
   function getDrawerScale() {
     if (!drawerEl || !isPhoneBottomMode()) return 1;
     const raw = parseFloat(window.getComputedStyle(drawerEl).getPropertyValue("--drawer-scale"));
-    return Number.isFinite(raw) && raw > 0 ? raw : 0.65;
+    return Number.isFinite(raw) && raw > 0 ? raw : 0.74;
   }
 
   function syncDrawerScale() {
@@ -1195,11 +1195,11 @@
     }
     const naturalH = drawerEl.offsetHeight || 0;
     const isLandscape = window.innerWidth > window.innerHeight;
-    const heightRatio = isLandscape ? 0.39 : 0.36;
-    const minVisualH = isLandscape ? 128 : 160;
+    const heightRatio = isLandscape ? 0.45 : 0.42;
+    const minVisualH = isLandscape ? 158 : 185;
     const maxVisualH = Math.max(minVisualH, Math.round(window.innerHeight * heightRatio));
-    const fitScale = naturalH > 0 ? maxVisualH / naturalH : 0.65;
-    const scale = Math.max(0.46, Math.min(0.76, fitScale));
+    const fitScale = naturalH > 0 ? maxVisualH / naturalH : 0.74;
+    const scale = Math.max(0.58, Math.min(0.84, fitScale));
     drawerEl.style.setProperty("--drawer-scale", scale.toFixed(3));
   }
 
